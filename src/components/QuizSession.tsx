@@ -80,6 +80,24 @@ export function QuizSession({
   const startTimeRef = useRef<number>(Date.now());
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const [viewportHeight, setViewportHeight] = useState<number | null>(() =>
+    typeof window !== 'undefined' && window.visualViewport ? window.visualViewport.height : null
+  );
+
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    function syncHeight() {
+      if (vv) setViewportHeight(vv.height);
+    }
+    syncHeight();
+    vv.addEventListener('resize', syncHeight);
+    vv.addEventListener('scroll', syncHeight);
+    return () => {
+      vv.removeEventListener('resize', syncHeight);
+      vv.removeEventListener('scroll', syncHeight);
+    };
+  }, []);
 
   const currentQ = roll[index];
 
@@ -424,7 +442,8 @@ export function QuizSession({
 
   return (
     <div
-      className="fc-viewport-lock"
+      className="fc-viewport-lock qz-viewport-lock"
+      style={viewportHeight ? { height: `${viewportHeight}px`, maxHeight: `${viewportHeight}px` } : undefined}
       ref={containerRef}
       tabIndex={0}
       onKeyDown={handleKeyDown}

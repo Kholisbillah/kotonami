@@ -10207,3 +10207,110 @@ html.dark .km-status-btn.new:hover {
   border-color: rgba(255, 255, 255, 0.14);
   color: #e4e4e7;
 }
+
+
+/* ==========================================================================
+   MOBILE SESSION VIEWPORT LOCK, IOS KEYBOARD FLEX & SWIPE OVERFLOW FIX
+   ========================================================================== */
+
+/* 1. Outermost Shell Locks Viewport (Zero Page Scroll, Safe-Area Aware) */
+.fc-fullscreen-shell {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  max-height: 100dvh;
+  width: 100%;
+  padding: 0 !important;
+  overflow: hidden;
+  overscroll-behavior: none;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 2. Inner Session Containers Allow Swiped Cards to Fly Off Screen Edge */
+.fc-viewport-lock {
+  height: 100%;
+  max-height: 100%;
+  width: 100%;
+  overflow: visible;
+  overscroll-behavior: none;
+  display: flex;
+  flex-direction: column;
+  padding: max(14px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+}
+
+@media (min-width: 768px) {
+  .fc-viewport-lock {
+    padding: max(20px, env(safe-area-inset-top)) 40px max(24px, env(safe-area-inset-bottom));
+  }
+}
+
+.fc-shell-inner {
+  flex: 1 1 0%;
+  min-height: 0;
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  overflow: visible;
+}
+
+.fc-top-zone,
+.fc-bottom-zone {
+  flex-shrink: 0;
+}
+
+.fc-stage-zone {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 0;
+  overflow: visible;
+}
+
+.fc-deck-box {
+  overflow: visible;
+}
+
+/* 3. Quiz Adaptive Flex Shrink (Prevents Card/Input Overlap on iOS Keyboard) */
+.qz-viewport-lock .qz-stage-zone,
+.qz-viewport-lock .qz-stage-typing {
+  flex: 1 1 0%;
+  min-height: 0;
+  padding: 6px 0;
+  overflow: hidden;
+}
+
+.qz-viewport-lock .qz-deck-box,
+.qz-viewport-lock .qz-deck-typing {
+  min-height: 0;
+  height: 100%;
+  max-height: 320px;
+}
+
+.qz-viewport-lock .qz-deck-typing {
+  max-height: 220px;
+}
+
+.qz-viewport-lock .qz-card-solid {
+  min-height: 0;
+  padding: 16px 20px;
+}
+
+.qz-viewport-lock .qz-prompt-text {
+  font-size: clamp(22px, 5.2vh, 44px);
+  line-height: 1.2;
+}
+
+.fc-result-scroll {
+  height: 100%;
+  width: 100%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+}

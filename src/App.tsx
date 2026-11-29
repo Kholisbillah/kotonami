@@ -57,6 +57,19 @@ function App() {
   function exportItems() { const url = URL.createObjectURL(new Blob([JSON.stringify({ items }, null, 2)], { type: 'application/json' })); const link = document.createElement('a'); link.href = url; link.download = 'kotonome-backup.json'; link.click(); URL.revokeObjectURL(url); }
   function reset() { updateProgress({ memorized: [], starred: progress.starred, lastScope: progress.lastScope }); setShowDataModal(false); setNotice('Progress hafalan direset.'); window.setTimeout(() => setNotice(''), 2500); }
 
+  useEffect(() => {
+    const isSessionOpen = Boolean(activeSession || activeQuizSession);
+    if (!isSessionOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+    };
+  }, [activeSession, activeQuizSession]);
+
   if (activeSession) {
     return (
       <div className="fc-fullscreen-shell">
