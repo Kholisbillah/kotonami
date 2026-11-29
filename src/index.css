@@ -8,9 +8,9 @@
 
 @layer base {
   :root {
-    --font-sans: 'Plus Jakarta Sans', 'Noto Sans JP', system-ui, sans-serif;
-    --font-display: 'Fredoka', 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif;
-    --font-jp: 'Noto Sans JP', 'Plus Jakarta Sans', sans-serif;
+    --font-sans: 'Plus Jakarta Sans', 'Hiragino Sans', system-ui, sans-serif;
+    --font-display: 'Fredoka', 'Plus Jakarta Sans', 'Hiragino Sans', sans-serif;
+    --font-jp: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic', sans-serif;
 
     --ink-fixed: #141619;
     --bg-canvas: #FAFBFE;

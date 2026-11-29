@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import {
   ArrowRight,
@@ -18,11 +18,19 @@ import {
   Zap,
 } from 'lucide-react';
 import { defaultItems } from '@/data';
-import { FlashcardSession } from '@/components/FlashcardSession';
-import { QuizSession } from '@/components/QuizSession';
 import { filterQuizPool, type QuizConfig } from '@/utils/quizEngine';
 import { buildFlashcardQueue, getFlashcardPoolForMode, type FlashcardConfig } from '@/utils/flashcardEngine';
-import { KamusView, type KamusFilter } from '@/components/KamusView';
+import type { KamusFilter } from '@/components/KamusView';
+
+const FlashcardSession = lazy(() =>
+  import('@/components/FlashcardSession').then((m) => ({ default: m.FlashcardSession }))
+);
+const QuizSession = lazy(() =>
+  import('@/components/QuizSession').then((m) => ({ default: m.QuizSession }))
+);
+const KamusView = lazy(() =>
+  import('@/components/KamusView').then((m) => ({ default: m.KamusView }))
+);
 import {
   BottomSheet,
   CreamOrb,
@@ -146,8 +154,8 @@ function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="min-h-[100dvh] w-full bg-canvas text-ink-primary relative flex flex-col overflow-x-clip">
-        {/* Slim, Balanced Full-Width Navbar */}
-        <header className="sticky top-0 z-20 bg-canvas/90 backdrop-blur-md border-b border-black/[0.05] dark:border-white/[0.06] pt-[env(safe-area-inset-top)]">
+        {/* Slim, Balanced Full-Width Navbar (zero backdrop-blur for 60fps mobile thermal efficiency) */}
+        <header className="sticky top-0 z-20 bg-canvas border-b border-black/[0.05] dark:border-white/[0.06] pt-[env(safe-area-inset-top)]">
           <div className="w-full px-4 sm:px-6 lg:px-8 h-14 md:h-16 flex items-center justify-between gap-4">
             {/* Brand Lockup (Left) */}
             <motion.button
@@ -291,22 +299,24 @@ function App() {
                 />
               )}
               {tab === 'Kamus' && (
-                <KamusView
-                  key={kamusFilter}
-                  items={items}
-                  progress={progress}
-                  initialFilter={kamusFilter}
-                  onStar={toggleStar}
-                  onToggleMemorized={(id) => toggleMemorized(id)}
-                  onTrainFiltered={(filteredItems, title, categoryLabel) =>
-                    setActiveSession({
-                      title,
-                      categoryLabel,
-                      items: filteredItems,
-                      key: `kamus-${Date.now()}`,
-                    })
-                  }
-                />
+                <Suspense fallback={<div className="py-16 text-center text-xs font-semibold text-ink-muted">Memuat kamus...</div>}>
+                  <KamusView
+                    key={kamusFilter}
+                    items={items}
+                    progress={progress}
+                    initialFilter={kamusFilter}
+                    onStar={toggleStar}
+                    onToggleMemorized={(id) => toggleMemorized(id)}
+                    onTrainFiltered={(filteredItems, title, categoryLabel) =>
+                      setActiveSession({
+                        title,
+                        categoryLabel,
+                        items: filteredItems,
+                        key: `kamus-${Date.now()}`,
+                      })
+                    }
+                  />
+                </Suspense>
               )}
             </motion.div>
           </AnimatePresence>
@@ -316,7 +326,7 @@ function App() {
         <div className="md:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[min(calc(100%-32px),364px)] pointer-events-none">
           <nav
             aria-label="Navigasi Utama"
-            className="pointer-events-auto flex items-center justify-between gap-1 p-1.5 rounded-full bg-white/95 dark:bg-[#1B1E27]/95 backdrop-blur-md shadow-dock dark:shadow-dock-dark border border-black/[0.06] dark:border-white/[0.08]"
+            className="pointer-events-auto flex items-center justify-between gap-1 p-1.5 rounded-full bg-elevated shadow-dock dark:shadow-dock-dark border border-black/[0.06] dark:border-white/[0.08]"
           >
             {tabs.map((value) => {
               const active = tab === value;
@@ -400,17 +410,19 @@ function App() {
               transition={PLAYFUL_SPRING}
               className="fixed inset-0 z-50 bg-white dark:bg-[#111318]"
             >
-              <FlashcardSession
-                key={activeSession.key}
-                title={activeSession.title}
-                categoryLabel={activeSession.categoryLabel}
-                items={activeSession.items}
-                starredIds={progress.starred}
-                initialSwapped={activeSession.initialSwapped}
-                onToggleStar={toggleStar}
-                onGrade={toggleMemorized}
-                onBack={() => setActiveSession(null)}
-              />
+              <Suspense fallback={null}>
+                <FlashcardSession
+                  key={activeSession.key}
+                  title={activeSession.title}
+                  categoryLabel={activeSession.categoryLabel}
+                  items={activeSession.items}
+                  starredIds={progress.starred}
+                  initialSwapped={activeSession.initialSwapped}
+                  onToggleStar={toggleStar}
+                  onGrade={toggleMemorized}
+                  onBack={() => setActiveSession(null)}
+                />
+              </Suspense>
             </motion.div>
           )}
         </AnimatePresence>
@@ -425,19 +437,21 @@ function App() {
               transition={PLAYFUL_SPRING}
               className="fixed inset-0 z-50 bg-white dark:bg-[#111318]"
             >
-              <QuizSession
-                key={activeQuizSession.key}
-                title={activeQuizSession.title}
-                categoryLabel={activeQuizSession.categoryLabel}
-                scopeKey={activeQuizSession.scopeKey}
-                items={activeQuizSession.items}
-                allItems={items}
-                config={activeQuizSession.config}
-                memorizedIds={progress.memorized}
-                starredIds={progress.starred}
-                onToggleStar={toggleStar}
-                onBack={() => setActiveQuizSession(null)}
-              />
+              <Suspense fallback={null}>
+                <QuizSession
+                  key={activeQuizSession.key}
+                  title={activeQuizSession.title}
+                  categoryLabel={activeQuizSession.categoryLabel}
+                  scopeKey={activeQuizSession.scopeKey}
+                  items={activeQuizSession.items}
+                  allItems={items}
+                  config={activeQuizSession.config}
+                  memorizedIds={progress.memorized}
+                  starredIds={progress.starred}
+                  onToggleStar={toggleStar}
+                  onBack={() => setActiveQuizSession(null)}
+                />
+              </Suspense>
             </motion.div>
           )}
         </AnimatePresence>
