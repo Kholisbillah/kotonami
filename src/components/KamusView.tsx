@@ -195,7 +195,7 @@ export function KamusView({
     <div className="km-root">
       {/* Unified Compact Control Bar (2 Compact Rows on Mobile & Desktop) */}
       <div className="km-control-deck">
-        {/* Row 1 on Mobile: Title + Count (Left) & Category Pills (Right) */}
+        {/* Row 1: Title + Count (Left) & Mobile Utility Icons (Right on <640px) + Category Pills (Right on >=640px) */}
         <div className="km-top-row">
           <div className="km-title-group">
             <h2>Kamus</h2>
@@ -214,6 +214,36 @@ export function KamusView({
                 <BookOpen size={13} /> Latih {filtered.length} <ArrowRight size={13} />
               </button>
             )}
+          </div>
+
+          <div className="km-mobile-utils">
+            <button
+              type="button"
+              className={`km-sq-btn ${blurMeaning ? 'active' : ''}`}
+              onClick={() => setBlurMeaning((b) => !b)}
+              title="Sembunyikan Arti"
+              aria-label="Sembunyikan Arti"
+            >
+              {blurMeaning ? <EyeOff size={15} /> : <Eye size={15} />}
+            </button>
+            <button
+              type="button"
+              className={`km-sq-btn ${mobileFilterOpen || hasSubFilter ? 'active' : ''}`}
+              onClick={() => setMobileFilterOpen((o) => !o)}
+              title="Filter & Urutkan"
+              aria-label="Filter dan Urutkan"
+            >
+              <SlidersHorizontal size={15} />
+            </button>
+            <button
+              type="button"
+              className="km-sq-btn"
+              onClick={() => setViewMode((v) => (v === 'table' ? 'grid' : 'table'))}
+              title="Ganti Tampilan"
+              aria-label="Ganti Tampilan"
+            >
+              {viewMode === 'table' ? <LayoutGrid size={15} /> : <List size={15} />}
+            </button>
           </div>
 
           <div className="km-search-box km-desktop-search">
@@ -239,7 +269,7 @@ export function KamusView({
           </div>
         </div>
 
-        {/* Row 2 on Mobile: Search Input + 3 Compact 36x36 Icon Buttons */}
+        {/* Row 3 on Mobile: Full-Width Search Input */}
         <div className="km-mobile-row2">
           <div className="km-search-box km-mobile-search">
             <Search size={14} />
@@ -254,36 +284,6 @@ export function KamusView({
               </button>
             )}
           </div>
-
-          <button
-            type="button"
-            className={`km-sq-btn ${blurMeaning ? 'active' : ''}`}
-            onClick={() => setBlurMeaning((b) => !b)}
-            title="Sembunyikan Arti"
-            aria-label="Sembunyikan Arti"
-          >
-            {blurMeaning ? <EyeOff size={15} /> : <Eye size={15} />}
-          </button>
-
-          <button
-            type="button"
-            className={`km-sq-btn ${mobileFilterOpen || hasSubFilter ? 'active' : ''}`}
-            onClick={() => setMobileFilterOpen((o) => !o)}
-            title="Filter & Urutkan"
-            aria-label="Filter dan Urutkan"
-          >
-            <SlidersHorizontal size={15} />
-          </button>
-
-          <button
-            type="button"
-            className="km-sq-btn"
-            onClick={() => setViewMode((v) => (v === 'table' ? 'grid' : 'table'))}
-            title="Ganti Tampilan"
-            aria-label="Ganti Tampilan"
-          >
-            {viewMode === 'table' ? <LayoutGrid size={15} /> : <List size={15} />}
-          </button>
         </div>
 
         {/* Mobile Popover Filter Panel (Only shown when SlidersHorizontal is clicked on mobile) */}

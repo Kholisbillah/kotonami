@@ -503,7 +503,6 @@ function Home({
             {!isEmpty && (
               <div className="hm-resume-ratio">
                 <strong>{activeDone} <span>/ {activeItems.length}</span></strong>
-                <span className="hm-resume-pct">{activePct}%</span>
               </div>
             )}
           </div>
