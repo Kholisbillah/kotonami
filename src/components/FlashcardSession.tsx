@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlignCenter,
   AlignLeft,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react';
 import type { StudyItem } from '@/types/study';
 import { recordStudyStreak } from '@/utils/storage';
+import { LimeBuddy, PLAYFUL_SPRING, SNAPPY_SPRING } from '@/components/PlayfulArt';
 
 export interface FlashcardSessionProps {
   title: string;
@@ -59,6 +61,7 @@ export function FlashcardSession({
   const [finished, setFinished] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [, setStreak] = useState(1);
+  const [audioPulse, setAudioPulse] = useState(0);
 
   // Swipe & physics state
   const [dragX, setDragX] = useState(0);
@@ -84,6 +87,7 @@ export function FlashcardSession({
   const gotItCount = useMemo(() => reviewed.filter((r) => r.gotIt).length, [reviewed]);
 
   function speakJapanese(text: string) {
+    setAudioPulse((n) => n + 1);
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
@@ -203,24 +207,39 @@ export function FlashcardSession({
     }
   }
 
+  const shellClass =
+    'w-full h-[100dvh] max-h-[100dvh] bg-canvas text-ink-primary flex flex-col overflow-hidden overscroll-none outline-none pt-[env(safe-area-inset-top)]';
+
   if (!deck.length) {
     return (
-      <div className="fc-viewport-lock">
-        <div className="fc-shell-inner">
-          <div className="fc-header">
-            <button className="fc-icon-btn" onClick={onBack} aria-label="Kembali">
-              <ArrowLeft size={18} />
-            </button>
-            <div className="fc-title-wrap">
-              <strong>{title}</strong>
-              <span>0 / 0</span>
-            </div>
-            <div style={{ width: 40 }} />
+      <div className={shellClass}>
+        <div className="px-5 pt-4 pt-safe pb-3 flex items-center justify-between">
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.9 }}
+            className="w-10 h-10 rounded-2xl bg-[#F2F3F6] dark:bg-[#1D212B] text-ink dark:text-white flex items-center justify-center"
+            onClick={onBack}
+            aria-label="Kembali"
+          >
+            <ArrowLeft size={18} />
+          </motion.button>
+          <div className="text-center">
+            <strong className="font-display text-sm font-bold text-ink dark:text-white block">{title}</strong>
+            <span className="text-[11px] font-semibold text-ink/50 dark:text-slate-400">0 / 0</span>
           </div>
-          <div className="fc-empty">
-            <p className="muted">Belum ada kartu pada sesi ini.</p>
-            <button className="hm-btn-primary" onClick={onBack}>Kembali ke Pilihan Dek</button>
-          </div>
+          <div className="w-10" />
+        </div>
+        <div className="flex-1 flex flex-col items-center justify-center px-6 text-center gap-4">
+          <LimeBuddy className="w-28 h-24" />
+          <p className="text-sm font-semibold text-ink/60 dark:text-slate-400">Belum ada kartu pada sesi ini.</p>
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.96 }}
+            className="h-11 px-6 rounded-full bg-ink dark:bg-limepop text-white dark:text-ink text-xs font-bold"
+            onClick={onBack}
+          >
+            Kembali ke Pilihan Dek
+          </motion.button>
         </div>
       </div>
     );
@@ -233,87 +252,187 @@ export function FlashcardSession({
     const missedItems = reviewed.filter((r) => !r.gotIt).map((r) => r.item);
 
     return (
-      <div className="fc-result-scroll">
-        <div className="fc-result-view res-view">
-          <div className="res-top">
-            <button className="fc-icon-btn" onClick={onBack} aria-label="Kembali">
-              <ArrowLeft size={18} />
-            </button>
-            <span className="res-top-meta">{categoryLabel} · {title}</span>
+      <div className={shellClass}>
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={PLAYFUL_SPRING}
+          className="w-full flex-1 min-h-0 px-4 sm:px-6 lg:px-8 pt-3 pb-4 pb-safe flex flex-col gap-3 md:gap-4 overflow-hidden"
+        >
+          {/* Top Bar */}
+          <div className="flex items-center justify-between gap-3 shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.9 }}
+                className="w-10 h-10 rounded-control bg-surface hover:bg-surface-hover text-ink-primary flex items-center justify-center shrink-0 transition-colors"
+                onClick={onBack}
+                aria-label="Kembali"
+              >
+                <ArrowLeft size={18} />
+              </motion.button>
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-ink-muted leading-none mb-0.5">{categoryLabel}</p>
+                <strong className="font-display text-sm md:text-base font-bold text-ink-primary block truncate">
+                  {title}
+                </strong>
+              </div>
+            </div>
+            <span className="px-3 py-1 rounded-full bg-limepop text-ink font-display text-xs font-bold tabular-nums shrink-0">
+              {accuracy}% Selesai
+            </span>
           </div>
 
-          <section className="res-card">
-            <div className="res-score-row">
-              <div className="res-score-main">
-                <span className="res-eyebrow">Ringkasan Flashcard</span>
-                <div className="res-score-num">
-                  <strong>{gotItCount}</strong>
-                  <span>/ {total}</span>
-                </div>
-              </div>
-              <span className="res-score-pct">{accuracy}%</span>
-            </div>
-
-            <div className="res-bar" aria-hidden="true">
-              <span style={{ width: `${accuracy}%` }} />
-            </div>
-
-            <div className="res-metrics-strip">
-              <div className="res-metric-item">
-                <span className="res-metric-label">Hafal</span>
-                <strong className="res-metric-val good">{gotItCount}</strong>
-              </div>
-              <div className="res-metric-item">
-                <span className="res-metric-label">Belum</span>
-                <strong className="res-metric-val bad">{missedCount}</strong>
-              </div>
-              <div className="res-metric-item">
-                <span className="res-metric-label">Durasi</span>
-                <strong className="res-metric-val">{elapsedSec}s <small>({avgPerCard}s/kartu)</small></strong>
-              </div>
-            </div>
-          </section>
-
-          <section className="res-list-card">
-            <div className="res-list-head">
-              <span>Ringkasan Kartu</span>
-              <span>{reviewed.length} / {total}</span>
-            </div>
-            <div className="res-list-body">
-              {reviewed.map(({ item, gotIt }, idx) => (
-                <div key={`${item.id}-${idx}`} className="res-list-row">
-                  <div className="res-row-left">
-                    <span className={`fc-dot ${gotIt ? 'green' : 'red'}`} />
-                    <strong className="jp-text">{item.type === 'kotoba' ? item.hiragana : item.kanji}</strong>
+          {/* Main Locked Viewport Content: 3-zone vertical on Mobile, 2-col on Desktop */}
+          <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 gap-3 md:gap-4 overflow-hidden">
+            {/* Left / Top: Celebration Score Card + Desktop Actions */}
+            <div className="shrink-0 lg:col-span-5 flex flex-col justify-between gap-3 md:gap-4">
+              <section className="relative overflow-hidden rounded-card bg-limepop text-ink p-4 md:p-5">
+                <div className="relative z-10">
+                  <span className="text-xs font-semibold text-ink/65">Ringkasan Flashcard</span>
+                  <div className="mt-1 flex items-baseline justify-between gap-2">
+                    <div className="flex items-baseline gap-1.5 tabular-nums">
+                      <strong className="font-display text-3xl md:text-4xl font-bold leading-none">{gotItCount}</strong>
+                      <span className="text-sm md:text-base font-bold opacity-60">/ {total}</span>
+                    </div>
+                    <span className="px-3 py-1 rounded-full bg-ink text-limepop font-display text-sm md:text-base font-bold tabular-nums">
+                      {accuracy}%
+                    </span>
                   </div>
-                  <span className="res-row-right">
-                    {item.romaji} · {item.meaning}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </section>
 
-          <div className="res-actions">
+                  <div className="mt-3 h-2 w-full rounded-full bg-ink/15 overflow-hidden">
+                    <motion.div
+                      initial={{ scaleX: 0 }}
+                      animate={{ scaleX: accuracy / 100 }}
+                      transition={PLAYFUL_SPRING}
+                      className="h-full w-full origin-left rounded-full bg-ink"
+                    />
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-3 gap-2.5">
+                    <div className="rounded-tile bg-white/80 px-3 py-2">
+                      <span className="block text-[11px] font-semibold text-ink/60">Hafal</span>
+                      <strong className="font-display text-base font-bold text-emerald-700 tabular-nums">
+                        {gotItCount}
+                      </strong>
+                    </div>
+                    <div className="rounded-tile bg-white/80 px-3 py-2">
+                      <span className="block text-[11px] font-semibold text-ink/60">Belum</span>
+                      <strong className="font-display text-base font-bold text-rose-600 tabular-nums">
+                        {missedCount}
+                      </strong>
+                    </div>
+                    <div className="rounded-tile bg-white/80 px-3 py-2">
+                      <span className="block text-[11px] font-semibold text-ink/60">Durasi</span>
+                      <strong className="font-display text-sm font-bold text-ink tabular-nums">
+                        {elapsedSec}s <small className="font-sans text-[11px] opacity-65">({avgPerCard}s)</small>
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+                <div className="pointer-events-none absolute -right-2 -top-2 opacity-30">
+                  <LimeBuddy className="w-24 h-20" />
+                </div>
+              </section>
+
+              {/* Desktop Actions (Visible lg+) */}
+              <div className="hidden lg:flex flex-col gap-2.5">
+                {missedCount > 0 && (
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.97 }}
+                    className="w-full h-12 px-5 rounded-full bg-ink dark:bg-limepop text-white dark:text-ink font-display font-bold text-sm flex items-center justify-center gap-2"
+                    onClick={() => resetSession(missedItems)}
+                  >
+                    <span>Ulangi {missedCount} kartu yang belum hafal</span>
+                    <ArrowRight size={16} />
+                  </motion.button>
+                )}
+                <div className="grid grid-cols-2 gap-3">
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.96 }}
+                    className="h-11 px-4 rounded-full bg-surface hover:bg-surface-hover text-ink-primary text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
+                    onClick={() => resetSession(deck)}
+                  >
+                    <RotateCcw size={14} /> Ulangi Sesi
+                  </motion.button>
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.96 }}
+                    className="h-11 px-4 rounded-full bg-surface hover:bg-surface-hover text-ink-primary text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
+                    onClick={() => resetSession(items)}
+                  >
+                    <Layers size={14} /> Semua ({items.length})
+                  </motion.button>
+                </div>
+              </div>
+            </div>
+
+            {/* Right / Middle: Flex-1 Reviewed Cards Container (Internal Scroll Only) */}
+            <section className="flex-1 min-h-0 lg:col-span-7 rounded-card bg-tile p-4 flex flex-col overflow-hidden">
+              <div className="flex items-center justify-between text-xs font-bold text-ink-muted mb-2.5 shrink-0">
+                <span>Ringkasan Kartu</span>
+                <span className="tabular-nums">
+                  {reviewed.length} / {total}
+                </span>
+              </div>
+              <div className="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1">
+                {reviewed.map(({ item, gotIt }, idx) => (
+                  <div
+                    key={`${item.id}-${idx}`}
+                    className="flex items-center justify-between gap-3 rounded-tile bg-elevated px-3.5 py-2.5"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`w-2.5 h-2.5 rounded-full shrink-0 ${gotIt ? 'bg-emerald-500' : 'bg-rose-500'}`}
+                      />
+                      <strong className="jp-text text-sm font-bold text-ink-primary truncate">
+                        {item.type === 'kotoba' ? item.hiragana : item.kanji}
+                      </strong>
+                    </div>
+                    <span className="text-xs font-medium text-ink-muted truncate text-right">
+                      {item.romaji} · {item.meaning}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+
+          {/* Mobile Bottom Actions (Pinned, < lg) */}
+          <div className="lg:hidden space-y-2 shrink-0">
             {missedCount > 0 && (
-              <button
-                className="hm-btn-primary res-primary-btn"
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.97 }}
+                className="w-full h-11 px-5 rounded-full bg-ink dark:bg-limepop text-white dark:text-ink font-display font-bold text-xs flex items-center justify-center gap-2"
                 onClick={() => resetSession(missedItems)}
               >
-                <span>Ulangi {missedCount} kartu yang belum hafal</span>
-                <ArrowRight size={16} />
-              </button>
+                <span>Ulangi {missedCount} kartu belum hafal</span>
+                <ArrowRight size={15} />
+              </motion.button>
             )}
-            <div className="res-sub-actions">
-              <button className="fc-secondary-btn" onClick={() => resetSession(deck)}>
-                <RotateCcw size={14} /> Ulangi Sesi Ini
-              </button>
-              <button className="fc-secondary-btn" onClick={() => resetSession(items)}>
-                <Layers size={14} /> Semua Kartu ({items.length})
-              </button>
+            <div className="grid grid-cols-2 gap-2.5">
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.96 }}
+                className="h-10 px-3 rounded-full bg-surface text-ink-primary text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                onClick={() => resetSession(deck)}
+              >
+                <RotateCcw size={14} /> Ulangi Sesi
+              </motion.button>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.96 }}
+                className="h-10 px-3 rounded-full bg-surface text-ink-primary text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                onClick={() => resetSession(items)}
+              >
+                <Layers size={14} /> Semua ({items.length})
+              </motion.button>
             </div>
           </div>
-        </div>
+        </motion.div>
       </div>
     );
   }
@@ -324,49 +443,61 @@ export function FlashcardSession({
   const showWordOnKotoba = isKotobaCard && currentCard.kanji && currentCard.kanji !== currentCard.hiragana;
 
   const frontFace = isKotobaCard ? (
-    <div className="fc-face-inner fc-text-fade" style={{ textAlign }}>
-      <strong className="jp-text fc-main-word" style={{ fontSize: `${fontSize}px` }}>{currentCard.hiragana}</strong>
+    <div className="w-full px-6 flex flex-col gap-2" style={{ textAlign }}>
+      <strong className="jp-text font-bold text-ink dark:text-white leading-tight break-words" style={{ fontSize: `${fontSize}px` }}>
+        {currentCard.hiragana}
+      </strong>
     </div>
   ) : (
-    <div className="fc-face-inner fc-text-fade" style={{ textAlign }}>
-      <strong className="jp-text fc-main-word" style={{ fontSize: `${fontSize}px` }}>{currentCard.kanji}</strong>
+    <div className="w-full px-6 flex flex-col gap-2" style={{ textAlign }}>
+      <strong className="jp-text font-bold text-ink dark:text-white leading-tight break-words" style={{ fontSize: `${fontSize}px` }}>
+        {currentCard.kanji}
+      </strong>
     </div>
   );
 
   const backFace = isKotobaCard ? (
-    <div className="fc-face-inner" style={{ textAlign }}>
+    <div className="w-full px-6 flex flex-col gap-3" style={{ textAlign }}>
       {showWordOnKotoba && (
-        <strong className="jp-text fc-main-word" style={{ fontSize: `${fontSize}px` }}>
+        <strong className="jp-text font-bold text-ink dark:text-white leading-tight break-words" style={{ fontSize: `${fontSize}px` }}>
           {currentCard.kanji}
         </strong>
       )}
-      <strong className="fc-main-word" style={{ fontSize: `${fontSize}px` }}>{currentCard.meaning}</strong>
+      <strong className="font-display font-bold text-ink dark:text-limepop leading-snug break-words" style={{ fontSize: `${Math.min(fontSize, 36)}px` }}>
+        {currentCard.meaning}
+      </strong>
     </div>
   ) : (
-    <div className="fc-face-inner" style={{ textAlign }}>
-      <strong className="jp-text fc-main-word" style={{ fontSize: `${fontSize}px` }}>{currentCard.hiragana}</strong>
-      <strong className="fc-main-word" style={{ fontSize: `${fontSize}px` }}>{currentCard.meaning}</strong>
+    <div className="w-full px-6 flex flex-col gap-3" style={{ textAlign }}>
+      <strong className="jp-text font-bold text-ink dark:text-white leading-tight break-words" style={{ fontSize: `${Math.min(fontSize, 40)}px` }}>
+        {currentCard.hiragana}
+      </strong>
+      <strong className="font-display font-bold text-ink/80 dark:text-limepop leading-snug break-words" style={{ fontSize: `${Math.min(fontSize, 32)}px` }}>
+        {currentCard.meaning}
+      </strong>
     </div>
   );
 
   const hasDistinctKanji = Boolean(currentCard.kanji && currentCard.kanji !== currentCard.hiragana);
 
   const frontContent = swapped ? (
-    <div className="fc-face-inner fc-text-fade" style={{ textAlign }}>
-      <strong className="fc-main-word" style={{ fontSize: `${fontSize}px` }}>{currentCard.meaning}</strong>
+    <div className="w-full px-6 flex flex-col gap-2" style={{ textAlign }}>
+      <strong className="font-display font-bold text-ink dark:text-white leading-snug break-words" style={{ fontSize: `${Math.min(fontSize, 38)}px` }}>
+        {currentCard.meaning}
+      </strong>
     </div>
   ) : (
     frontFace
   );
 
   const backContent = swapped ? (
-    <div className="fc-face-inner" style={{ textAlign }}>
+    <div className="w-full px-6 flex flex-col gap-3" style={{ textAlign }}>
       {hasDistinctKanji && (
-        <strong className="jp-text fc-main-word" style={{ fontSize: `${fontSize}px` }}>
+        <strong className="jp-text font-bold text-ink dark:text-white leading-tight break-words" style={{ fontSize: `${fontSize}px` }}>
           {currentCard.kanji}
         </strong>
       )}
-      <strong className="jp-text fc-main-word" style={{ fontSize: `${fontSize}px` }}>
+      <strong className="jp-text font-bold text-ink/80 dark:text-limepop leading-tight break-words" style={{ fontSize: `${Math.min(fontSize, 38)}px` }}>
         {currentCard.hiragana}
       </strong>
     </div>
@@ -374,46 +505,65 @@ export function FlashcardSession({
     backFace
   );
 
-  const clampedRot = Math.max(-5, Math.min(5, dragX * 0.015));
-  const dragY = Math.min(8, Math.abs(dragX) * 0.02);
+  const clampedRot = Math.max(-7, Math.min(7, dragX * 0.02));
+  const dragY = Math.min(10, Math.abs(dragX) * 0.025);
 
   const dragTransform =
     flyOutDir === 'right'
-      ? 'translate3d(115%, 10px, 0) rotate(12deg)'
+      ? 'translate3d(125%, 14px, 0) rotate(14deg)'
       : flyOutDir === 'left'
-        ? 'translate3d(-115%, 10px, 0) rotate(-12deg)'
+        ? 'translate3d(-125%, 14px, 0) rotate(-14deg)'
         : `translate3d(${dragX.toFixed(1)}px, ${dragY.toFixed(1)}px, 0) rotate(${clampedRot.toFixed(2)}deg)`;
 
-  const dragStateClass = flyOutDir
-    ? 'is-flying'
-    : isDragging
-      ? 'is-dragging'
-      : isSnapping
-        ? 'is-snapping'
-        : '';
-
-  const dragProgress = flyOutDir
-    ? 1
-    : Math.min(Math.abs(dragX) / SWIPE_THRESHOLD, 1);
+  const dragProgress = flyOutDir ? 1 : Math.min(Math.abs(dragX) / SWIPE_THRESHOLD, 1);
   const tintSide = flyOutDir ?? (dragX > 0 ? 'right' : dragX < 0 ? 'left' : null);
   const rightTintOpacity = tintSide === 'right' ? dragProgress : 0;
   const leftTintOpacity = tintSide === 'left' ? dragProgress : 0;
 
   const cardQuickTools = (
     <>
-      <span
-        className="fc-tint-overlay right"
+      {/* Playful Swipe Stamps */}
+      <div
+        className="pointer-events-none absolute inset-0 rounded-[32px] bg-limepop/25 transition-opacity duration-75"
         style={{ opacity: rightTintOpacity }}
         aria-hidden="true"
       />
-      <span
-        className="fc-tint-overlay left"
+      <div
+        className="pointer-events-none absolute top-5 left-5 px-3.5 py-1.5 rounded-full bg-limepop text-ink font-display text-xs font-bold shadow-sm flex items-center gap-1"
+        style={{
+          opacity: rightTintOpacity,
+          transform: `scale(${0.8 + rightTintOpacity * 0.2}) rotate(-6deg)`,
+        }}
+        aria-hidden="true"
+      >
+        <Check size={14} strokeWidth={3} /> Hafal!
+      </div>
+
+      <div
+        className="pointer-events-none absolute inset-0 rounded-[32px] bg-orchid/25 transition-opacity duration-75"
         style={{ opacity: leftTintOpacity }}
         aria-hidden="true"
       />
-      <button
+      <div
+        className="pointer-events-none absolute top-5 right-14 px-3.5 py-1.5 rounded-full bg-orchid text-ink font-display text-xs font-bold shadow-sm flex items-center gap-1"
+        style={{
+          opacity: leftTintOpacity,
+          transform: `scale(${0.8 + leftTintOpacity * 0.2}) rotate(6deg)`,
+        }}
+        aria-hidden="true"
+      >
+        <X size={14} strokeWidth={3} /> Belum
+      </div>
+
+      {/* Star Toggle Button */}
+      <motion.button
         type="button"
-        className={`fc-card-star ${isStarred ? 'active' : ''}`}
+        whileTap={{ scale: 0.84 }}
+        className={`absolute top-4 right-4 z-10 w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
+          isStarred
+            ? 'bg-amber-400/20 text-amber-500'
+            : 'bg-[#F2F3F6] dark:bg-[#2A2F3D] text-ink/40 dark:text-slate-400 hover:text-amber-500'
+        }`}
         onClick={(e) => {
           e.stopPropagation();
           onToggleStar(currentCard.id);
@@ -421,8 +571,20 @@ export function FlashcardSession({
         title="Tandai Kata Sulit (S)"
         aria-label="Tandai Kata Sulit"
       >
-        <Star size={16} fill={isStarred ? 'currentColor' : 'none'} />
-      </button>
+        <motion.span
+          key={isStarred ? 'starred' : 'unstarred'}
+          initial={{ scale: 0.7, rotate: -25 }}
+          animate={{ scale: 1, rotate: 0 }}
+          transition={PLAYFUL_SPRING}
+        >
+          <Star size={18} fill={isStarred ? 'currentColor' : 'none'} />
+        </motion.span>
+      </motion.button>
+
+      {/* Subtle tap-to-flip hint */}
+      <span className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 text-[11px] font-semibold text-ink/30 dark:text-slate-500">
+        {flipped ? 'Sisi Jawaban' : 'Tap untuk balik'}
+      </span>
     </>
   );
 
@@ -430,57 +592,99 @@ export function FlashcardSession({
   const hasNext2 = index + 2 < deck.length;
 
   return (
-    <div
-      className="fc-viewport-lock"
-      ref={containerRef}
-      tabIndex={0}
-      onKeyDown={handleKeyDown}
-    >
-      <div className="fc-shell-inner">
-        {/* Zone 1: Header + Progress Bar */}
-        <div className="fc-top-zone">
-          <div className="fc-header">
-            <button className="fc-icon-btn" onClick={onBack} aria-label="Kembali ke Pilihan Dek">
-              <ArrowLeft size={18} />
-            </button>
+    <div className={shellClass} ref={containerRef} tabIndex={0} onKeyDown={handleKeyDown}>
+      {/* Zone 1: Header + Progress Bar */}
+      <div className="w-full px-4 sm:px-6 lg:px-8 pt-3 pb-2 shrink-0">
+        <div className="flex items-center justify-between gap-2">
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.9 }}
+            className="w-10 h-10 rounded-2xl bg-[#F2F3F6] dark:bg-[#1D212B] text-ink dark:text-white flex items-center justify-center shrink-0"
+            onClick={onBack}
+            aria-label="Kembali ke Pilihan Dek"
+          >
+            <ArrowLeft size={18} />
+          </motion.button>
 
-            <div className="fc-title-wrap">
-              <strong>{title}</strong>
-              <span>{index + 1} / {deck.length}</span>
-            </div>
+          <div className="text-center min-w-0 flex-1">
+            <strong className="font-display text-sm font-bold text-ink dark:text-white block truncate">{title}</strong>
+            <span className="text-[11px] font-bold text-ink/50 dark:text-slate-400 tabular-nums">
+              {index + 1} / {deck.length}
+            </span>
+          </div>
 
-            <div className="fc-header-right">
-              <button
-                className="fc-icon-btn"
-                onClick={() => currentCard && speakJapanese(currentCard.type === 'kotoba' ? currentCard.hiragana : currentCard.kanji)}
-                title="Putar Audio (R)"
-                aria-label="Putar Audio"
+          <div className="flex items-center gap-1.5 shrink-0">
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.9 }}
+              animate={audioPulse > 0 ? { scale: [1, 1.15, 1] } : undefined}
+              key={`tts-${audioPulse}`}
+              transition={SNAPPY_SPRING}
+              className="w-10 h-10 rounded-2xl bg-[#F2F3F6] dark:bg-[#1D212B] text-ink dark:text-white flex items-center justify-center"
+              onClick={() => currentCard && speakJapanese(currentCard.type === 'kotoba' ? currentCard.hiragana : currentCard.kanji)}
+              title="Putar Audio (R)"
+              aria-label="Putar Audio"
+            >
+              <Volume2 size={18} />
+            </motion.button>
+
+            <div className="relative">
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.9 }}
+                className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-colors ${
+                  menuOpen
+                    ? 'bg-ink text-white dark:bg-limepop dark:text-ink'
+                    : 'bg-[#F2F3F6] dark:bg-[#1D212B] text-ink dark:text-white'
+                }`}
+                onClick={() => setMenuOpen((o) => !o)}
+                aria-label="Menu opsi"
               >
-                <Volume2 size={18} />
-              </button>
-              <div className="fc-menu-wrap">
-                <button
-                  className="fc-icon-btn"
-                  onClick={() => setMenuOpen((o) => !o)}
-                  aria-label="Menu opsi"
-                >
-                  <MoreVertical size={18} />
-                </button>
+                <MoreVertical size={18} />
+              </motion.button>
+
+              <AnimatePresence>
                 {menuOpen && (
-                  <div className="fc-popover">
-                    <div className="fc-pop-section">
-                      <span className="fc-pop-label">Perataan teks</span>
-                      <div className="fc-align-group">
-                        <button className={textAlign === 'left' ? 'active' : ''} onClick={() => setTextAlign('left')}><AlignLeft size={14} /></button>
-                        <button className={textAlign === 'center' ? 'active' : ''} onClick={() => setTextAlign('center')}><AlignCenter size={14} /></button>
-                        <button className={textAlign === 'right' ? 'active' : ''} onClick={() => setTextAlign('right')}><AlignRight size={14} /></button>
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.9, y: -8 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.9, y: -8 }}
+                    transition={SNAPPY_SPRING}
+                    style={{ transformOrigin: 'top right' }}
+                    className="absolute right-0 mt-2 w-60 rounded-[24px] bg-white dark:bg-[#1C2029] shadow-2xl border border-black/10 dark:border-white/10 p-3.5 z-40 space-y-3"
+                  >
+                    <div>
+                      <span className="block text-xs font-semibold text-ink-muted mb-1.5">
+                        Perataan teks
+                      </span>
+                      <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#F2F3F6] dark:bg-[#252A36]">
+                        {(
+                          [
+                            ['left', AlignLeft],
+                            ['center', AlignCenter],
+                            ['right', AlignRight],
+                          ] as const
+                        ).map(([align, Icon]) => (
+                          <button
+                            key={align}
+                            type="button"
+                            onClick={() => setTextAlign(align)}
+                            className={`h-8 rounded-lg flex items-center justify-center transition-colors ${
+                              textAlign === align
+                                ? 'bg-ink text-white dark:bg-limepop dark:text-ink'
+                                : 'text-ink/60 dark:text-slate-400'
+                            }`}
+                          >
+                            <Icon size={14} />
+                          </button>
+                        ))}
                       </div>
                     </div>
 
-                    <div className="fc-pop-section">
-                      <div className="fc-pop-row-between">
-                        <span className="fc-pop-label">Ukuran huruf</span>
-                        <span className="fc-pop-value">{fontSize}px</span>
+                    <div>
+                      <div className="flex items-center justify-between text-xs font-semibold text-ink-muted mb-1.5">
+                        <span>Ukuran huruf</span>
+                        <span className="tabular-nums text-ink-primary">{fontSize}px</span>
                       </div>
                       <input
                         type="range"
@@ -488,106 +692,187 @@ export function FlashcardSession({
                         max={64}
                         value={fontSize}
                         onChange={(e) => setFontSize(Number(e.target.value))}
-                        className="fc-slider"
+                        className="ktn-slider"
                       />
                     </div>
 
-                    <div className="fc-pop-divider" />
+                    <div className="h-px bg-black/10 dark:bg-white/10" />
 
-                    <button className="fc-pop-item" onClick={() => { resetSession(deck); setMenuOpen(false); }}>
-                      <RotateCcw size={14} /> Ulang dari awal
-                    </button>
-                    <button className="fc-pop-item" onClick={shuffleSession}>
-                      <Shuffle size={14} /> Acak urutan kartu
-                    </button>
-                    <button className="fc-pop-item" onClick={() => { setSwapped((s) => !s); setFlipped(false); setMenuOpen(false); }}>
-                      <ArrowLeftRight size={14} /> Tukar sisi depan/belakang
-                    </button>
-                  </div>
+                    <div className="space-y-1">
+                      <button
+                        type="button"
+                        className="w-full h-9 px-2.5 rounded-xl text-xs font-bold text-ink dark:text-slate-200 hover:bg-[#F2F3F6] dark:hover:bg-[#252A36] flex items-center gap-2"
+                        onClick={() => {
+                          resetSession(deck);
+                          setMenuOpen(false);
+                        }}
+                      >
+                        <RotateCcw size={14} /> Ulang dari awal
+                      </button>
+                      <button
+                        type="button"
+                        className="w-full h-9 px-2.5 rounded-xl text-xs font-bold text-ink dark:text-slate-200 hover:bg-[#F2F3F6] dark:hover:bg-[#252A36] flex items-center gap-2"
+                        onClick={shuffleSession}
+                      >
+                        <Shuffle size={14} /> Acak urutan kartu
+                      </button>
+                      <button
+                        type="button"
+                        className="w-full h-9 px-2.5 rounded-xl text-xs font-bold text-ink dark:text-slate-200 hover:bg-[#F2F3F6] dark:hover:bg-[#252A36] flex items-center gap-2"
+                        onClick={() => {
+                          setSwapped((s) => !s);
+                          setFlipped(false);
+                          setMenuOpen(false);
+                        }}
+                      >
+                        <ArrowLeftRight size={14} /> Tukar sisi depan/belakang
+                      </button>
+                    </div>
+                  </motion.div>
                 )}
-              </div>
+              </AnimatePresence>
             </div>
-          </div>
-
-          <div className="fc-progress-track">
-            <div className="fc-progress-fill" style={{ width: `${progressPct}%` }} />
           </div>
         </div>
 
-        {/* Zone 2: Flexible Center Card Stage */}
-        <div className="fc-stage-zone">
-          <div className="fc-deck-box">
-            {/* Empty solid under-stack shells (zero text, no bleed) */}
-            {hasNext2 && (
-              <div className={`fc-under-shell shell-2 ${flyOutDir ? 'promoting' : ''}`} aria-hidden="true" />
-            )}
-            {hasNext1 && (
-              <div className={`fc-under-shell shell-1 ${flyOutDir ? 'promoting' : ''}`} aria-hidden="true" />
-            )}
+        {/* Playful Progress Bar */}
+        <div className="mt-3 h-2 w-full rounded-full bg-surface overflow-hidden">
+          <motion.div
+            animate={{ scaleX: progressPct / 100 }}
+            transition={PLAYFUL_SPRING}
+            className="h-full w-full origin-left rounded-full bg-limepop"
+          />
+        </div>
+      </div>
 
-            {/* Outer drag/tilt/fly-out layer — unique key per card prevents fly-back DOM recycling */}
+      {/* Zone 2: Flexible Center Card Stage */}
+      <div className="flex-1 flex items-center justify-center px-5 md:px-8 py-4 min-h-0">
+        <div className="relative w-full max-w-[560px] h-full max-h-[420px] md:max-h-[460px] fc-perspective">
+          {/* Under-stack playful pastel shells */}
+          {hasNext2 && (
             <div
-              key={`${index}-${currentCard.id}`}
-              className={`fc-drag-layer ${dragStateClass}`}
-              style={{ transform: dragTransform }}
-              onPointerDown={onPointerDown}
-              onPointerMove={onPointerMove}
-              onPointerUp={onPointerUp}
-              onPointerCancel={onPointerUp}
-              onClick={() => {
-                if (!didDragRef.current && flyOutDir === null) setFlipped((f) => !f);
-              }}
+              aria-hidden="true"
+              className={`absolute inset-0 rounded-[32px] bg-periwinkle/65 dark:bg-periwinkle/20 transition-transform duration-300 ease-out ${
+                flyOutDir ? 'translate-y-2.5 scale-[0.95]' : 'translate-y-5 scale-[0.9]'
+              }`}
+            />
+          )}
+          {hasNext1 && (
+            <div
+              aria-hidden="true"
+              className={`absolute inset-0 rounded-[32px] bg-limepop/75 dark:bg-limepop/25 transition-transform duration-300 ease-out ${
+                flyOutDir ? 'translate-y-0 scale-100' : 'translate-y-2.5 scale-[0.95]'
+              }`}
+            />
+          )}
+
+          {/* Outer drag/tilt/fly-out layer */}
+          <div
+            key={`${index}-${currentCard.id}`}
+            style={{
+              transform: dragTransform,
+              transition: isDragging
+                ? 'none'
+                : flyOutDir
+                  ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)'
+                  : isSnapping
+                    ? 'transform 340ms cubic-bezier(0.34, 1.56, 0.64, 1)'
+                    : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+            }}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerUp}
+            onClick={() => {
+              if (!didDragRef.current && flyOutDir === null) setFlipped((f) => !f);
+            }}
+            className="relative w-full h-full cursor-grab active:cursor-grabbing select-none touch-none"
+          >
+            {/* Inner 3D flip layer */}
+            <div
+              className={`relative w-full h-full fc-preserve-3d transition-transform duration-500 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)] ${
+                flipped ? 'fc-rotate-y-180' : ''
+              }`}
             >
-              {/* Inner 3D flip layer with strict backface culling */}
-              <div className={`fc-flip-inner ${flipped ? 'is-flipped' : ''}`}>
-                <div className="fc-face-solid fc-front-solid">
-                  {cardQuickTools}
-                  {frontContent}
-                </div>
-                <div className="fc-face-solid fc-back-solid">
-                  {cardQuickTools}
-                  {backContent}
-                </div>
+              {/* Front Face */}
+              <div className="absolute inset-0 fc-backface-hidden rounded-[32px] bg-[#FAFAFC] dark:bg-[#1B1E27] border-2 border-black/[0.06] dark:border-white/[0.08] shadow-sm flex items-center justify-center overflow-hidden">
+                {cardQuickTools}
+                {frontContent}
+              </div>
+
+              {/* Back Face */}
+              <div className="absolute inset-0 fc-backface-hidden fc-rotate-y-180 rounded-[32px] bg-cream/60 dark:bg-[#202431] border-2 border-limepop/80 dark:border-limepop/35 shadow-sm flex items-center justify-center overflow-hidden">
+                {cardQuickTools}
+                {backContent}
               </div>
             </div>
           </div>
         </div>
+      </div>
 
-        {/* Zone 3: Bottom Action Bar + Keyboard Hints */}
-        <div className="fc-bottom-zone">
-          <div className="fc-bottom-bar">
-            <button className="fc-nav-btn" onClick={() => moveCard(-1)} disabled={index === 0 || flyOutDir !== null} aria-label="Sebelumnya">
-              <ChevronLeft size={18} />
-            </button>
+      {/* Zone 3: Thumb-Zone Bottom Action Bar */}
+      <div className="w-full max-w-[560px] mx-auto px-4 sm:px-6 lg:px-8 pt-1 pb-4 md:pb-6 pb-safe shrink-0">
+        <div className="flex items-center gap-2">
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.9 }}
+            className="w-11 h-12 rounded-2xl bg-[#F2F3F6] dark:bg-[#1D212B] text-ink dark:text-white flex items-center justify-center disabled:opacity-35 shrink-0"
+            onClick={() => moveCard(-1)}
+            disabled={index === 0 || flyOutDir !== null}
+            aria-label="Sebelumnya"
+          >
+            <ChevronLeft size={20} />
+          </motion.button>
 
-            <button className="fc-grade-btn missed" onClick={() => commitGrade(false)} disabled={flyOutDir !== null}>
-              <X size={16} />
-              <span>Belum</span>
-              <strong>{missedCount}</strong>
-            </button>
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.94 }}
+            className="flex-1 h-12 px-3 rounded-2xl bg-orchid text-ink font-display font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+            onClick={() => commitGrade(false)}
+            disabled={flyOutDir !== null}
+          >
+            <X size={16} strokeWidth={2.6} />
+            <span>Belum</span>
+            <strong className="px-1.5 py-0.5 rounded-full bg-white/70 text-[10px] tabular-nums">{missedCount}</strong>
+          </motion.button>
 
-            <button className="fc-grade-btn gotit" onClick={() => commitGrade(true)} disabled={flyOutDir !== null}>
-              <Check size={16} />
-              <span>Hafal</span>
-              <strong>{gotItCount}</strong>
-            </button>
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.94 }}
+            className="flex-1 h-12 px-3 rounded-2xl bg-limepop text-ink font-display font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+            onClick={() => commitGrade(true)}
+            disabled={flyOutDir !== null}
+          >
+            <Check size={16} strokeWidth={2.6} />
+            <span>Hafal</span>
+            <strong className="px-1.5 py-0.5 rounded-full bg-white/70 text-[10px] tabular-nums">{gotItCount}</strong>
+          </motion.button>
 
-            <button className="fc-nav-btn" onClick={() => moveCard(1)} disabled={index >= deck.length - 1 || flyOutDir !== null} aria-label="Berikutnya">
-              <ChevronRight size={18} />
-            </button>
-          </div>
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.9 }}
+            className="w-11 h-12 rounded-2xl bg-[#F2F3F6] dark:bg-[#1D212B] text-ink dark:text-white flex items-center justify-center disabled:opacity-35 shrink-0"
+            onClick={() => moveCard(1)}
+            disabled={index >= deck.length - 1 || flyOutDir !== null}
+            aria-label="Berikutnya"
+          >
+            <ChevronRight size={20} />
+          </motion.button>
+        </div>
 
-          <div className="fc-key-hints" aria-hidden="true">
-            <span><kbd>Space</kbd> Balik</span>
-            <span>·</span>
-            <span><kbd>←</kbd> Belum</span>
-            <span>·</span>
-            <span><kbd>→</kbd> Hafal</span>
-            <span>·</span>
-            <span><kbd>R</kbd> Suara</span>
-            <span>·</span>
-            <span><kbd>S</kbd> Bintang</span>
-          </div>
+        <div
+          className="hidden sm:flex items-center justify-center gap-2.5 mt-3 text-[10px] font-semibold text-ink/40 dark:text-slate-500"
+          aria-hidden="true"
+        >
+          <span>Space Balik</span>
+          <span>·</span>
+          <span>← Belum</span>
+          <span>·</span>
+          <span>→ Hafal</span>
+          <span>·</span>
+          <span>R Suara</span>
+          <span>·</span>
+          <span>S Bintang</span>
         </div>
       </div>
     </div>

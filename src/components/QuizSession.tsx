@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowRight,
@@ -20,6 +21,7 @@ import {
   type RollQuestionItem,
 } from '@/utils/quizEngine';
 import { recordStudyStreak, saveQuizBestScore } from '@/utils/storage';
+import { HexBuddy, PLAYFUL_SPRING, SNAPPY_SPRING } from '@/components/PlayfulArt';
 
 export interface QuizSessionProps {
   title: string;
@@ -46,6 +48,13 @@ const TYPE_LABELS: Record<ConcreteAnswerType, string> = {
   hiragana: 'Ketik Hiragana',
   romaji: 'Ketik Romaji',
   meaning: 'Ketik Arti',
+};
+
+const TYPE_PILL_COLORS: Record<ConcreteAnswerType, string> = {
+  choice: 'bg-periwinkle text-ink',
+  hiragana: 'bg-limepop text-ink',
+  romaji: 'bg-orchid text-ink',
+  meaning: 'bg-mintpop text-ink',
 };
 
 export function QuizSession({
@@ -76,6 +85,7 @@ export function QuizSession({
   const [finished, setFinished] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [, setStreak] = useState(1);
+  const [audioPulse, setAudioPulse] = useState(0);
 
   const startTimeRef = useRef<number>(Date.now());
   const containerRef = useRef<HTMLDivElement>(null);
@@ -115,6 +125,7 @@ export function QuizSession({
   }, [currentQ, allItems]);
 
   function speakJapanese(text: string) {
+    setAudioPulse((n) => n + 1);
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
@@ -272,24 +283,41 @@ export function QuizSession({
     }
   }
 
+  const shellClass =
+    'w-full h-[100dvh] max-h-[100dvh] bg-canvas text-ink-primary flex flex-col overflow-hidden overscroll-none outline-none pt-[env(safe-area-inset-top)]';
+
   if (!roll.length) {
     return (
-      <div className="fc-viewport-lock">
-        <div className="fc-shell-inner">
-          <div className="fc-header">
-            <button className="fc-icon-btn" onClick={onBack} aria-label="Kembali">
-              <ArrowLeft size={18} />
-            </button>
-            <div className="fc-title-wrap">
-              <strong>{title}</strong>
-              <span>0 / 0</span>
-            </div>
-            <div style={{ width: 40 }} />
+      <div className={shellClass}>
+        <div className="px-5 pt-4 pt-safe pb-3 flex items-center justify-between">
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.9 }}
+            className="w-10 h-10 rounded-2xl bg-[#F2F3F6] dark:bg-[#1D212B] text-ink dark:text-white flex items-center justify-center"
+            onClick={onBack}
+            aria-label="Kembali"
+          >
+            <ArrowLeft size={18} />
+          </motion.button>
+          <div className="text-center">
+            <strong className="font-display text-sm font-bold text-ink dark:text-white block">{title}</strong>
+            <span className="text-[11px] font-semibold text-ink/50 dark:text-slate-400">0 / 0</span>
           </div>
-          <div className="fc-empty">
-            <p className="muted">Tidak ada kata yang cocok dengan filter sumber kata yang dipilih.</p>
-            <button className="hm-btn-primary" onClick={onBack}>Kembali ke Lobby Quiz</button>
-          </div>
+          <div className="w-10" />
+        </div>
+        <div className="flex-1 flex flex-col items-center justify-center px-6 text-center gap-4">
+          <HexBuddy className="w-28 h-24" />
+          <p className="text-sm font-semibold text-ink/60 dark:text-slate-400">
+            Tidak ada kata yang cocok dengan filter sumber kata yang dipilih.
+          </p>
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.96 }}
+            className="h-11 px-6 rounded-full bg-ink dark:bg-limepop text-white dark:text-ink text-xs font-bold"
+            onClick={onBack}
+          >
+            Kembali ke Lobby Quiz
+          </motion.button>
         </div>
       </div>
     );
@@ -312,114 +340,222 @@ export function QuizSession({
       .filter((x): x is NonNullable<typeof x> => x !== null);
 
     return (
-      <div className="fc-result-scroll">
-        <div className="fc-result-view res-view">
-          <div className="res-top">
-            <button className="fc-icon-btn" onClick={onBack} aria-label="Kembali">
-              <ArrowLeft size={18} />
-            </button>
-            <span className="res-top-meta">{categoryLabel} · {title}</span>
+      <div className={shellClass}>
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={PLAYFUL_SPRING}
+          className="w-full flex-1 min-h-0 px-4 sm:px-6 lg:px-8 pt-3 pb-4 pb-safe flex flex-col gap-3 md:gap-4 overflow-hidden"
+        >
+          {/* Top Bar */}
+          <div className="flex items-center justify-between gap-3 shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.9 }}
+                className="w-10 h-10 rounded-control bg-surface hover:bg-surface-hover text-ink-primary flex items-center justify-center shrink-0 transition-colors"
+                onClick={onBack}
+                aria-label="Kembali"
+              >
+                <ArrowLeft size={18} />
+              </motion.button>
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-ink-muted leading-none mb-0.5">{categoryLabel}</p>
+                <strong className="font-display text-sm md:text-base font-bold text-ink-primary block truncate">
+                  {title}
+                </strong>
+              </div>
+            </div>
+            <span className="px-3 py-1 rounded-full bg-periwinkle text-ink font-display text-xs font-bold tabular-nums shrink-0">
+              {accuracy}% Skor
+            </span>
           </div>
 
-          <section className="res-card">
-            <div className="res-score-row">
-              <div className="res-score-main">
-                <span className="res-eyebrow">Hasil Quiz</span>
-                <div className="res-score-num">
-                  <strong>{correctCount}</strong>
-                  <span>/ {total}</span>
+          {/* Main Locked Viewport Content: 3-zone vertical on Mobile, 2-col on Desktop */}
+          <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 gap-3 md:gap-4 overflow-hidden">
+            {/* Left / Top: Score Card + Desktop Actions */}
+            <div className="shrink-0 lg:col-span-5 flex flex-col justify-between gap-3 md:gap-4">
+              <section className="relative overflow-hidden rounded-card bg-periwinkle text-ink p-4 md:p-5">
+                <div className="relative z-10">
+                  <span className="text-xs font-semibold text-ink/65">Hasil Quiz</span>
+                  <div className="mt-1 flex items-baseline justify-between gap-2">
+                    <div className="flex items-baseline gap-1.5 tabular-nums">
+                      <strong className="font-display text-3xl md:text-4xl font-bold leading-none">
+                        {correctCount}
+                      </strong>
+                      <span className="text-sm md:text-base font-bold opacity-60">/ {total}</span>
+                    </div>
+                    <span className="px-3 py-1 rounded-full bg-ink text-limepop font-display text-sm md:text-base font-bold tabular-nums">
+                      {accuracy}%
+                    </span>
+                  </div>
+
+                  <div className="mt-3 h-2 w-full rounded-full bg-ink/15 overflow-hidden">
+                    <motion.div
+                      initial={{ scaleX: 0 }}
+                      animate={{ scaleX: accuracy / 100 }}
+                      transition={PLAYFUL_SPRING}
+                      className="h-full w-full origin-left rounded-full bg-ink"
+                    />
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-3 gap-2.5">
+                    <div className="rounded-tile bg-white/80 px-3 py-2">
+                      <span className="block text-[11px] font-semibold text-ink/60">Benar</span>
+                      <strong className="font-display text-base font-bold text-emerald-700 tabular-nums">
+                        {correctCount}
+                      </strong>
+                    </div>
+                    <div className="rounded-tile bg-white/80 px-3 py-2">
+                      <span className="block text-[11px] font-semibold text-ink/60">Salah</span>
+                      <strong className="font-display text-base font-bold text-rose-600 tabular-nums">
+                        {wrongCount}
+                      </strong>
+                    </div>
+                    <div className="rounded-tile bg-white/80 px-3 py-2">
+                      <span className="block text-[11px] font-semibold text-ink/60">Durasi</span>
+                      <strong className="font-display text-base font-bold text-ink tabular-nums">
+                        {elapsedSec}s
+                      </strong>
+                    </div>
+                  </div>
+
+                  {typeStats.length > 0 && (
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      {typeStats.map((st) => (
+                        <span
+                          key={st.type}
+                          className="px-2.5 py-0.5 rounded-full bg-white/80 text-ink text-[11px] font-bold tabular-nums"
+                        >
+                          {st.label}: {st.ok}/{st.total} ({st.pct}%)
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="pointer-events-none absolute -right-2 -top-2 opacity-30">
+                  <HexBuddy className="w-24 h-20" />
+                </div>
+              </section>
+
+              {/* Desktop Actions (lg+) */}
+              <div className="hidden lg:flex flex-col gap-2.5">
+                {wrongCount > 0 && (
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.97 }}
+                    className="w-full h-12 px-5 rounded-full bg-ink dark:bg-limepop text-white dark:text-ink font-display font-bold text-sm flex items-center justify-center gap-2"
+                    onClick={() => restartRoll(fisherYatesShuffle(wrongEntries.map((w) => w.question)))}
+                  >
+                    <span>Ulangi {wrongCount} Soal Salah</span>
+                    <ArrowRight size={16} />
+                  </motion.button>
+                )}
+                <div className="grid grid-cols-2 gap-3">
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.96 }}
+                    className="h-11 px-4 rounded-full bg-surface hover:bg-surface-hover text-ink-primary text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
+                    onClick={() => restartRoll(buildQuizRoll(items, config, memorizedIds, starredIds))}
+                  >
+                    <RotateCcw size={14} /> Roll Ulang
+                  </motion.button>
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.96 }}
+                    className="h-11 px-4 rounded-full bg-surface hover:bg-surface-hover text-ink-primary text-xs font-bold inline-flex items-center justify-center transition-colors"
+                    onClick={onBack}
+                  >
+                    Lobby Quiz
+                  </motion.button>
                 </div>
               </div>
-              <span className="res-score-pct">{accuracy}%</span>
             </div>
 
-            <div className="res-bar" aria-hidden="true">
-              <span style={{ width: `${accuracy}%` }} />
-            </div>
-
-            <div className="res-metrics-strip">
-              <div className="res-metric-item">
-                <span className="res-metric-label">Benar</span>
-                <strong className="res-metric-val good">{correctCount}</strong>
-              </div>
-              <div className="res-metric-item">
-                <span className="res-metric-label">Salah</span>
-                <strong className="res-metric-val bad">{wrongCount}</strong>
-              </div>
-              <div className="res-metric-item">
-                <span className="res-metric-label">Durasi</span>
-                <strong className="res-metric-val">{elapsedSec}s</strong>
-              </div>
-            </div>
-
-            {typeStats.length > 0 && (
-              <div className="res-mode-strip">
-                {typeStats.map((st) => (
-                  <div key={st.type} className="res-mode-item">
-                    <span>{st.label}</span>
-                    <strong>{st.ok}/{st.total} <small>({st.pct}%)</small></strong>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          {wrongCount > 0 && (
-            <section className="res-list-card">
-              <div className="res-list-head">
-                <span>Koreksi {wrongCount} Soal</span>
-                <span>Jawabanmu vs Seharusnya</span>
-              </div>
-              <div className="res-list-body">
-                {wrongEntries.map((entry, idx) => {
-                  const it = entry.question.item;
-                  return (
-                    <div key={`${it.id}-${idx}`} className="res-list-row">
-                      <div className="res-row-left">
-                        <button
-                          type="button"
-                          className="km-tts-btn"
-                          onClick={() => speakJapanese(it.type === 'kotoba' ? it.hiragana : it.kanji)}
-                          aria-label="Putar suara"
-                        >
-                          <Volume2 size={13} />
-                        </button>
-                        <strong className="jp-text">{it.kanji}</strong>
+            {/* Right / Middle: Flex-1 Corrections or Perfect Celebration Card */}
+            {wrongCount > 0 ? (
+              <section className="flex-1 min-h-0 lg:col-span-7 rounded-card bg-tile p-4 flex flex-col overflow-hidden">
+                <div className="flex items-center justify-between text-xs font-bold text-ink-muted mb-2.5 shrink-0">
+                  <span>Koreksi {wrongCount} Soal</span>
+                  <span>Jawabanmu → Benar</span>
+                </div>
+                <div className="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1">
+                  {wrongEntries.map((entry, idx) => {
+                    const it = entry.question.item;
+                    return (
+                      <div
+                        key={`${it.id}-${idx}`}
+                        className="flex items-center justify-between gap-2.5 rounded-tile bg-elevated px-3.5 py-2.5"
+                      >
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            className="w-7 h-7 rounded-full bg-surface text-ink-primary flex items-center justify-center"
+                            onClick={() => speakJapanese(it.type === 'kotoba' ? it.hiragana : it.kanji)}
+                            aria-label="Putar suara"
+                          >
+                            <Volume2 size={13} />
+                          </button>
+                          <strong className="jp-text text-sm font-bold text-ink-primary">{it.kanji}</strong>
+                        </div>
+                        <span className="text-xs text-right truncate">
+                          <span className="line-through text-rose-500 font-semibold">{entry.userAnswer}</span>{' '}
+                          <span className="opacity-40">→</span>{' '}
+                          <strong className="text-emerald-600 dark:text-limepop font-bold">
+                            {it.hiragana} · {it.meaning}
+                          </strong>
+                        </span>
                       </div>
-                      <span className="res-row-right">
-                        <span className="qz-wrong-strike">{entry.userAnswer}</span> →{' '}
-                        <strong className="qz-right-ans">{it.hiragana} · {it.meaning}</strong>
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          )}
+                    );
+                  })}
+                </div>
+              </section>
+            ) : (
+              <section className="flex-1 min-h-0 lg:col-span-7 rounded-card bg-tile p-6 flex flex-col items-center justify-center text-center gap-3">
+                <HexBuddy className="w-28 h-24" />
+                <div>
+                  <h3 className="font-display text-xl font-bold text-ink-primary">Sempurna!</h3>
+                  <p className="text-xs font-medium text-ink-muted mt-1">
+                    Semua {total} soal dijawab benar tanpa satu pun kesalahan.
+                  </p>
+                </div>
+              </section>
+            )}
+          </div>
 
-          <div className="res-actions">
+          {/* Mobile Bottom Actions (Pinned, < lg) */}
+          <div className="lg:hidden space-y-2 shrink-0">
             {wrongCount > 0 && (
-              <button
-                className="hm-btn-primary res-primary-btn"
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.97 }}
+                className="w-full h-11 px-5 rounded-full bg-ink dark:bg-limepop text-white dark:text-ink font-display font-bold text-xs flex items-center justify-center gap-2"
                 onClick={() => restartRoll(fisherYatesShuffle(wrongEntries.map((w) => w.question)))}
               >
                 <span>Ulangi {wrongCount} Soal Salah</span>
-                <ArrowRight size={16} />
-              </button>
+                <ArrowRight size={15} />
+              </motion.button>
             )}
-            <div className="res-sub-actions">
-              <button
-                className="fc-secondary-btn"
+            <div className="grid grid-cols-2 gap-2.5">
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.96 }}
+                className="h-10 px-3 rounded-full bg-surface text-ink-primary text-xs font-bold inline-flex items-center justify-center gap-1.5"
                 onClick={() => restartRoll(buildQuizRoll(items, config, memorizedIds, starredIds))}
               >
-                <RotateCcw size={14} /> Roll Ulang Sesi
-              </button>
-              <button className="fc-secondary-btn" onClick={onBack}>
-                Kembali ke Lobby Quiz
-              </button>
+                <RotateCcw size={14} /> Roll Ulang
+              </motion.button>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.96 }}
+                className="h-10 px-3 rounded-full bg-surface text-ink-primary text-xs font-bold inline-flex items-center justify-center"
+                onClick={onBack}
+              >
+                Lobby Quiz
+              </motion.button>
             </div>
           </div>
-        </div>
+        </motion.div>
       </div>
     );
   }
@@ -440,127 +576,248 @@ export function QuizSession({
   const hasNext1 = index + 1 < roll.length;
   const hasNext2 = index + 2 < roll.length;
 
+  const isMobileViewport = typeof window !== 'undefined' && window.innerWidth < 640;
+
   return (
     <div
-      className="fc-viewport-lock qz-viewport-lock"
-      style={viewportHeight ? { height: `${viewportHeight}px`, maxHeight: `${viewportHeight}px` } : undefined}
+      className={shellClass}
+      style={isMobileViewport && viewportHeight ? { height: `${viewportHeight}px`, maxHeight: `${viewportHeight}px` } : undefined}
       ref={containerRef}
       tabIndex={0}
       onKeyDown={handleKeyDown}
     >
-      <div className="fc-shell-inner">
-        {/* Zone 1: Header + Active Type Badge + Progress Bar */}
-        <div className="fc-top-zone">
-          <div className="fc-header">
-            <button className="fc-icon-btn" onClick={onBack} aria-label="Kembali ke Lobby Quiz">
-              <ArrowLeft size={18} />
-            </button>
+      {/* Zone 1: Header + Active Type Badge + Progress Bar */}
+      <div className="w-full px-4 sm:px-6 lg:px-8 pt-3 pb-2 shrink-0">
+        <div className="flex items-center justify-between gap-2">
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.9 }}
+            className="w-10 h-10 rounded-2xl bg-[#F2F3F6] dark:bg-[#1D212B] text-ink dark:text-white flex items-center justify-center shrink-0"
+            onClick={onBack}
+            aria-label="Kembali ke Lobby Quiz"
+          >
+            <ArrowLeft size={18} />
+          </motion.button>
 
-            <div className="fc-title-wrap">
-              <strong>{title} · {index + 1} / {roll.length}</strong>
-              <span className="qz-active-type-pill">{TYPE_LABELS[answerType]}</span>
-            </div>
+          <div className="text-center min-w-0 flex-1">
+            <strong className="font-display text-xs font-bold text-ink/70 dark:text-slate-300 block truncate tabular-nums">
+              {title} · {index + 1} / {roll.length}
+            </strong>
+            <span
+              className={`inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold tracking-wide ${TYPE_PILL_COLORS[answerType]}`}
+            >
+              {TYPE_LABELS[answerType]}
+            </span>
+          </div>
 
-            <div className="fc-header-right">
-              <button
-                className="fc-icon-btn"
-                onClick={() => speakJapanese(item.type === 'kotoba' ? item.hiragana : item.kanji)}
-                title="Putar Audio (R)"
-                aria-label="Putar Audio"
-              >
-                <Volume2 size={18} />
-              </button>
-              <button
-                className={`fc-icon-btn ${isStarred ? 'qz-star-active' : ''}`}
-                onClick={() => onToggleStar(item.id)}
-                title="Tandai Kata Sulit"
-                aria-label="Tandai Kata Sulit"
+          <div className="flex items-center gap-1.5 shrink-0">
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.9 }}
+              animate={audioPulse > 0 ? { scale: [1, 1.15, 1] } : undefined}
+              key={`qtts-${audioPulse}`}
+              transition={SNAPPY_SPRING}
+              className="w-10 h-10 rounded-2xl bg-[#F2F3F6] dark:bg-[#1D212B] text-ink dark:text-white flex items-center justify-center"
+              onClick={() => speakJapanese(item.type === 'kotoba' ? item.hiragana : item.kanji)}
+              title="Putar Audio (R)"
+              aria-label="Putar Audio"
+            >
+              <Volume2 size={18} />
+            </motion.button>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.86 }}
+              className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-colors ${
+                isStarred
+                  ? 'bg-amber-400/20 text-amber-500'
+                  : 'bg-[#F2F3F6] dark:bg-[#1D212B] text-ink/50 dark:text-slate-400'
+              }`}
+              onClick={() => onToggleStar(item.id)}
+              title="Tandai Kata Sulit"
+              aria-label="Tandai Kata Sulit"
+            >
+              <motion.span
+                key={isStarred ? 'qstar-on' : 'qstar-off'}
+                initial={{ scale: 0.7, rotate: -25 }}
+                animate={{ scale: 1, rotate: 0 }}
+                transition={PLAYFUL_SPRING}
               >
                 <Star size={17} fill={isStarred ? 'currentColor' : 'none'} />
-              </button>
-            </div>
-          </div>
-
-          <div className="fc-progress-track">
-            <div className="fc-progress-fill" style={{ width: `${progressPct}%` }} />
+              </motion.span>
+            </motion.button>
           </div>
         </div>
 
-        {/* Zone 2: Clean Adaptive Prompt Card */}
-        <div className={`fc-stage-zone ${isTyping ? 'qz-stage-typing' : 'qz-stage-zone'}`}>
-          <div className={`fc-deck-box ${isTyping ? 'qz-deck-typing' : 'qz-deck-box'}`}>
-            {hasNext2 && <div className="fc-under-shell shell-2" aria-hidden="true" />}
-            {hasNext1 && <div className="fc-under-shell shell-1" aria-hidden="true" />}
-
-            <div key={`${index}-${item.id}`} className="fc-face-solid fc-front-solid qz-card-solid">
-              <div className="fc-face-inner fc-text-fade" style={{ textAlign: 'center' }}>
-                <strong className={isJapanesePrompt ? 'jp-text qz-prompt-text' : 'qz-prompt-text'}>
-                  {promptText}
-                </strong>
-              </div>
-            </div>
-          </div>
+        <div className="mt-3 h-2 w-full rounded-full bg-surface overflow-hidden">
+          <motion.div
+            animate={{ scaleX: progressPct / 100 }}
+            transition={PLAYFUL_SPRING}
+            className="h-full w-full origin-left rounded-full bg-periwinkle"
+          />
         </div>
+      </div>
 
-        {/* Zone 3: 3 Interaction Modes or Wrong-Answer Correction Panel */}
-        <div className="fc-bottom-zone">
+      {/* Zone 2: Adaptive Prompt Card */}
+      <div className={`flex-1 flex items-center justify-center px-5 md:px-8 ${isTyping ? 'py-2' : 'py-4'} min-h-0`}>
+        <div className={`relative w-full max-w-[600px] h-full ${isTyping ? 'max-h-[210px] md:max-h-[260px]' : 'max-h-[270px] md:max-h-[340px]'}`}>
+          {hasNext2 && (
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 rounded-[30px] bg-orchid/45 dark:bg-orchid/15 translate-y-4 scale-[0.91]"
+            />
+          )}
+          {hasNext1 && (
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 rounded-[30px] bg-periwinkle/55 dark:bg-periwinkle/20 translate-y-2 scale-[0.955]"
+            />
+          )}
+
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={`${index}-${item.id}`}
+              initial={{ opacity: 0, y: 14, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -12, scale: 0.96 }}
+              transition={PLAYFUL_SPRING}
+              className={`relative w-full h-full rounded-[30px] bg-[#FAFAFC] dark:bg-[#1B1E27] border-2 shadow-sm flex items-center justify-center px-6 text-center transition-colors ${
+                isCorrectFlash
+                  ? 'border-emerald-400 bg-emerald-50/70 dark:bg-emerald-500/15'
+                  : wrongState
+                    ? 'border-rose-400 bg-rose-50/60 dark:bg-rose-500/10'
+                    : 'border-black/[0.06] dark:border-white/[0.08]'
+              }`}
+            >
+              <strong
+                className={`${
+                  isJapanesePrompt ? 'jp-text text-4xl sm:text-5xl' : 'font-display text-2xl sm:text-3xl'
+                } font-bold text-ink dark:text-white leading-snug break-words`}
+              >
+                {promptText}
+              </strong>
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </div>
+
+      {/* Zone 3: Interaction Modes or Wrong-Answer Correction Panel */}
+      <div className="w-full max-w-[640px] mx-auto px-4 sm:px-6 lg:px-8 pt-1 pb-4 md:pb-6 pb-safe shrink-0">
+        <AnimatePresence mode="wait">
           {wrongState ? (
-            <div className="qz-correction-panel">
-              <div className="qz-corr-rows">
-                <div className="qz-corr-item bad">
-                  <small>Jawabanmu:</small>
-                  <span>{wrongState.userAnswer}</span>
+            <motion.div
+              key="wrong-panel"
+              initial={{ opacity: 0, y: 20, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 16 }}
+              transition={PLAYFUL_SPRING}
+              className="rounded-[26px] bg-rose-50 dark:bg-rose-500/10 border-2 border-rose-200 dark:border-rose-500/25 p-4 space-y-3"
+            >
+              <div className="space-y-2">
+                <div className="flex items-baseline justify-between gap-2 text-xs">
+                  <small className="font-semibold text-rose-500">Jawabanmu</small>
+                  <span className="font-bold text-rose-600 dark:text-rose-400 line-through truncate">
+                    {wrongState.userAnswer}
+                  </span>
                 </div>
-                <div className="qz-corr-item good">
-                  <small>Seharusnya:</small>
-                  <strong className="jp-text">
+                <div className="rounded-tile bg-elevated p-3">
+                  <small className="block text-xs font-semibold text-emerald-600 dark:text-limepop mb-0.5">
+                    Seharusnya
+                  </small>
+                  <strong className="jp-text text-sm font-bold text-ink dark:text-white">
                     {item.kanji} {item.kanji !== item.hiragana ? `(${item.hiragana})` : ''} · {item.meaning}
                   </strong>
                 </div>
               </div>
-              <div className="qz-corr-actions">
-                <button
+
+              <div className="flex items-center gap-2">
+                <motion.button
                   type="button"
-                  className={`fc-secondary-btn ${isStarred ? 'qz-star-active' : ''}`}
+                  whileTap={{ scale: 0.95 }}
+                  className={`h-11 px-3.5 rounded-full text-xs font-bold inline-flex items-center justify-center gap-1.5 ${
+                    isStarred
+                      ? 'bg-amber-400/25 text-amber-700 dark:text-amber-300'
+                      : 'bg-white dark:bg-[#232733] text-ink dark:text-slate-200'
+                  }`}
                   onClick={() => onToggleStar(item.id)}
                 >
                   <Star size={14} fill={isStarred ? 'currentColor' : 'none'} />
-                  {isStarred ? 'Tersimpan' : 'Tandai Kata Sulit'}
-                </button>
-                <button
+                  {isStarred ? 'Tersimpan' : 'Sulit'}
+                </motion.button>
+                <motion.button
                   type="button"
-                  className="hm-btn-primary"
+                  whileTap={{ scale: 0.96 }}
+                  className="flex-1 h-11 px-4 rounded-full bg-ink dark:bg-limepop text-white dark:text-ink font-display font-bold text-xs inline-flex items-center justify-center gap-1.5"
                   onClick={() => advanceOrFinish(reviewed)}
                 >
                   Soal Berikutnya <ArrowRight size={15} />
-                </button>
+                </motion.button>
               </div>
-            </div>
+            </motion.div>
           ) : answerType === 'choice' ? (
-            <div className="qz-options-grid qz-options-solid">
+            <motion.div
+              key={`choices-${index}`}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              className="grid grid-cols-1 md:grid-cols-2 gap-2 md:gap-3"
+            >
               {options.map((opt, optIdx) => {
                 const isPicked = selectedIdx === optIdx;
-                const stateClass = selectedIdx !== null
-                  ? opt.isCorrect ? 'correct' : isPicked ? 'wrong' : 'dimmed'
-                  : '';
+                const isCorrectOpt = selectedIdx !== null && opt.isCorrect;
+                const isWrongOpt = selectedIdx !== null && isPicked && !opt.isCorrect;
+                const isDimmed = selectedIdx !== null && !opt.isCorrect && !isPicked;
+
                 return (
-                  <button
+                  <motion.button
                     key={`${opt.id}-${optIdx}`}
-                    className={`qz-option-btn ${stateClass}`}
+                    type="button"
+                    whileTap={selectedIdx === null ? { scale: 0.97 } : undefined}
+                    animate={
+                      isWrongOpt
+                        ? { x: [0, -7, 7, -4, 4, 0] }
+                        : isCorrectOpt
+                          ? { scale: [1, 1.03, 1] }
+                          : undefined
+                    }
+                    transition={{ duration: 0.3 }}
                     onClick={() => handleChoiceSelect(optIdx)}
                     disabled={selectedIdx !== null}
+                    className={`w-full min-h-[46px] md:min-h-[54px] px-4 py-2 rounded-tile text-left flex items-center gap-3 border-2 transition-colors ${
+                      isCorrectOpt
+                        ? 'bg-limepop border-ink text-ink'
+                        : isWrongOpt
+                          ? 'bg-rose-100 dark:bg-rose-500/20 border-rose-400 text-rose-700 dark:text-rose-200'
+                          : isDimmed
+                            ? 'bg-[#F2F3F6] dark:bg-[#1B1E27] border-transparent opacity-45 text-ink dark:text-slate-400'
+                            : 'bg-[#F6F7FA] dark:bg-[#1B1E27] border-transparent hover:border-ink/20 dark:hover:border-white/20 text-ink dark:text-white'
+                    }`}
                   >
-                    <span className="qz-option-key">{optIdx + 1}</span>
-                    <span className="qz-option-text">{opt.label}</span>
-                    {selectedIdx !== null && opt.isCorrect && <Check size={16} className="qz-option-icon" />}
-                    {selectedIdx !== null && isPicked && !opt.isCorrect && <X size={16} className="qz-option-icon" />}
-                  </button>
+                    <span
+                      className={`w-7 h-7 rounded-xl text-xs font-extrabold flex items-center justify-center shrink-0 ${
+                        isCorrectOpt
+                          ? 'bg-ink text-limepop'
+                          : isWrongOpt
+                            ? 'bg-rose-500 text-white'
+                            : 'bg-white dark:bg-[#272C3A] text-ink/60 dark:text-slate-300'
+                      }`}
+                    >
+                      {optIdx + 1}
+                    </span>
+                    <span className="flex-1 text-sm font-bold leading-snug">{opt.label}</span>
+                    {isCorrectOpt && <Check size={18} strokeWidth={2.8} className="shrink-0" />}
+                    {isWrongOpt && <X size={18} strokeWidth={2.8} className="shrink-0" />}
+                  </motion.button>
                 );
               })}
-            </div>
+            </motion.div>
           ) : (
-            <form
-              className={`qz-typed-box ${isCorrectFlash ? 'is-correct' : ''}`}
+            <motion.form
+              key={`typed-${index}`}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="space-y-2.5"
               onSubmit={(e) => {
                 e.preventDefault();
                 handleTypedSubmit();
@@ -569,12 +826,16 @@ export function QuizSession({
               <input
                 ref={inputRef}
                 type="text"
-                className={`qz-typed-input ${answerType === 'hiragana' ? 'jp-text' : ''}`}
+                className={`w-full h-13 py-3.5 px-4 rounded-2xl bg-[#F2F3F6] dark:bg-[#1D212B] text-ink dark:text-white text-base font-bold outline-none border-2 transition-colors ${
+                  answerType === 'hiragana' ? 'jp-text' : ''
+                } ${
+                  isCorrectFlash
+                    ? 'border-emerald-400 bg-emerald-50 dark:bg-emerald-500/15'
+                    : 'border-transparent focus:border-ink dark:focus:border-limepop'
+                }`}
                 value={typedInput}
                 onChange={(e) =>
-                  setTypedInput(
-                    answerType === 'hiragana' ? romajiToHiragana(e.target.value) : e.target.value
-                  )
+                  setTypedInput(answerType === 'hiragana' ? romajiToHiragana(e.target.value) : e.target.value)
                 }
                 placeholder={
                   answerType === 'meaning'
@@ -588,22 +849,27 @@ export function QuizSession({
                 autoCapitalize="off"
                 spellCheck={false}
               />
-              <div className="qz-typed-actions">
-                <button
+              <div className="flex items-center gap-2">
+                <motion.button
                   type="button"
-                  className="qz-hint-btn"
+                  whileTap={{ scale: 0.94 }}
+                  className="h-11 px-4 rounded-full bg-cream dark:bg-[#252A36] text-ink dark:text-limepop text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-40"
                   onClick={handleHint}
                   disabled={hintShown}
                 >
-                  <Lightbulb size={14} /> Hint
-                </button>
-                <button type="submit" className="hm-btn-primary">
-                  Cek Jawaban <ArrowRight size={14} />
-                </button>
+                  <Lightbulb size={15} /> Hint
+                </motion.button>
+                <motion.button
+                  type="submit"
+                  whileTap={{ scale: 0.96 }}
+                  className="flex-1 h-11 px-5 rounded-full bg-ink dark:bg-limepop text-white dark:text-ink font-display font-bold text-xs inline-flex items-center justify-center gap-1.5"
+                >
+                  Cek Jawaban <ArrowRight size={15} />
+                </motion.button>
               </div>
-            </form>
+            </motion.form>
           )}
-        </div>
+        </AnimatePresence>
       </div>
     </div>
   );

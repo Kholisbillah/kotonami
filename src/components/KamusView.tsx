@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowRight,
@@ -17,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import type { ProgressState, StudyItem } from '@/types/study';
+import { BottomSheet, PLAYFUL_SPRING, SlidingPillSwitcher, SNAPPY_SPRING } from '@/components/PlayfulArt';
 
 export type KamusFilter = 'all' | 'kanji' | 'kotoba' | 'starred';
 
@@ -49,7 +51,9 @@ function HighlightText({ text, query }: { text: string; query: string }) {
     <>
       {parts.map((part, i) =>
         regex.test(part) ? (
-          <mark key={i} className="km-highlight">{part}</mark>
+          <mark key={i} className="km-highlight">
+            {part}
+          </mark>
         ) : (
           <span key={i}>{part}</span>
         )
@@ -71,11 +75,9 @@ export function KamusView({
   const [scopeFilter, setScopeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [sortMode, setSortMode] = useState<SortMode>('default');
-  const [viewMode, setViewMode] = useState<ViewMode>(() =>
-    typeof window !== 'undefined' && window.innerWidth < 768 ? 'table' : 'grid'
-  );
+  const [viewMode, setViewMode] = useState<ViewMode>('table');
   const [blurMeaning, setBlurMeaning] = useState(false);
-  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
   const [page, setPage] = useState(0);
   const [jumpInput, setJumpInput] = useState('1');
   const [selectedItem, setSelectedItem] = useState<StudyItem | null>(null);
@@ -86,7 +88,8 @@ export function KamusView({
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       const target = e.target as HTMLElement | null;
-      const isInput = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT');
+      const isInput =
+        target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT');
       if ((e.key === '/' && !isInput) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
         e.preventDefault();
         searchInputRef.current?.focus();
@@ -192,370 +195,337 @@ export function KamusView({
   }
 
   return (
-    <div className="km-root">
-      {/* Unified Compact Control Bar (2 Compact Rows on Mobile & Desktop) */}
-      <div className="km-control-deck">
-        {/* Row 1: Title + Count (Left) & Mobile Utility Icons (Right on <640px) + Category Pills (Right on >=640px) */}
-        <div className="km-top-row">
-          <div className="km-title-group">
-            <h2>Kamus</h2>
-            <span className="km-count-pill">{filtered.length}</span>
-            {hasActiveFilter && filtered.length > 0 && (
-              <button
-                className="km-train-pill km-hide-mobile"
-                onClick={() =>
-                  onTrainFiltered(
-                    filtered,
-                    `Latihan Kamus (${filtered.length})`,
-                    filter === 'kotoba' ? 'KOTOBA' : filter === 'kanji' ? 'KANJI' : 'MIX'
-                  )
-                }
-              >
-                <BookOpen size={13} /> Latih {filtered.length} <ArrowRight size={13} />
-              </button>
-            )}
+    <div className="space-y-3.5">
+      {/* Compact Mobile-First Control Deck */}
+      <div className="space-y-2.5">
+        {/* Top Row: Title + Count + Utility Buttons */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <h2 className="font-display text-xl font-bold text-ink dark:text-white">Kamus</h2>
+            <span className="px-2.5 py-0.5 rounded-full bg-limepop text-ink text-xs font-extrabold tabular-nums">
+              {filtered.length}
+            </span>
           </div>
 
-          <div className="km-mobile-utils">
-            <button
+          <div className="flex items-center gap-1.5 shrink-0">
+            <motion.button
               type="button"
-              className={`km-sq-btn ${blurMeaning ? 'active' : ''}`}
+              whileTap={{ scale: 0.9 }}
               onClick={() => setBlurMeaning((b) => !b)}
+              className={`w-9 h-9 rounded-2xl flex items-center justify-center transition-colors ${
+                blurMeaning
+                  ? 'bg-ink text-white dark:bg-limepop dark:text-ink'
+                  : 'bg-[#F2F3F6] dark:bg-[#1D212B] text-ink/70 dark:text-slate-300'
+              }`}
               title="Sembunyikan Arti"
               aria-label="Sembunyikan Arti"
             >
-              {blurMeaning ? <EyeOff size={15} /> : <Eye size={15} />}
-            </button>
-            <button
+              {blurMeaning ? <EyeOff size={16} /> : <Eye size={16} />}
+            </motion.button>
+
+            <motion.button
               type="button"
-              className={`km-sq-btn ${mobileFilterOpen || hasSubFilter ? 'active' : ''}`}
-              onClick={() => setMobileFilterOpen((o) => !o)}
+              whileTap={{ scale: 0.9 }}
+              onClick={() => setFilterOpen((o) => !o)}
+              className={`w-9 h-9 rounded-2xl flex items-center justify-center transition-colors relative ${
+                filterOpen || hasSubFilter
+                  ? 'bg-periwinkle text-ink'
+                  : 'bg-[#F2F3F6] dark:bg-[#1D212B] text-ink/70 dark:text-slate-300'
+              }`}
               title="Filter & Urutkan"
               aria-label="Filter dan Urutkan"
             >
-              <SlidersHorizontal size={15} />
-            </button>
-            <button
+              <SlidersHorizontal size={16} />
+              {hasSubFilter && (
+                <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-ink border-2 border-white dark:border-[#111318]" />
+              )}
+            </motion.button>
+
+            <motion.button
               type="button"
-              className="km-sq-btn"
+              whileTap={{ scale: 0.9 }}
               onClick={() => setViewMode((v) => (v === 'table' ? 'grid' : 'table'))}
+              className="w-9 h-9 rounded-2xl bg-[#F2F3F6] dark:bg-[#1D212B] text-ink/70 dark:text-slate-300 flex items-center justify-center"
               title="Ganti Tampilan"
               aria-label="Ganti Tampilan"
             >
-              {viewMode === 'table' ? <LayoutGrid size={15} /> : <List size={15} />}
-            </button>
+              {viewMode === 'table' ? <LayoutGrid size={16} /> : <List size={16} />}
+            </motion.button>
           </div>
+        </div>
 
-          <div className="km-search-box km-desktop-search">
-            <Search size={14} />
+        {/* Search + Category Pills Row (Stacked on Mobile, Inline on Desktop) */}
+        <div className="flex flex-col md:flex-row md:items-center gap-2.5">
+          {/* Search Box */}
+          <div className="relative flex items-center flex-1">
+            <Search size={16} className="absolute left-3.5 text-ink/40 dark:text-slate-400 pointer-events-none" />
             <input
               ref={searchInputRef}
               value={search}
-              onChange={(e) => { setSearch(e.target.value); handlePageChange(0); }}
-              placeholder="Cari kanji, kana, romaji, arti... (/)"
+              onChange={(e) => {
+                setSearch(e.target.value);
+                handlePageChange(0);
+              }}
+              placeholder="Cari kanji, kana, romaji, atau arti..."
+              className="w-full h-11 pl-10 pr-10 rounded-2xl bg-[#F2F3F6] dark:bg-[#1B1E27] text-ink dark:text-white placeholder:text-ink/40 dark:placeholder:text-slate-500 text-xs font-semibold outline-none border-2 border-transparent focus:border-ink dark:focus:border-limepop transition-colors"
             />
-            {search && (
-              <button className="km-clear-btn" onClick={() => { setSearch(''); handlePageChange(0); }} aria-label="Bersihkan pencarian">
-                <X size={13} />
-              </button>
-            )}
+            <AnimatePresence>
+              {search && (
+                <motion.button
+                  type="button"
+                  initial={{ opacity: 0, scale: 0.7 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.7 }}
+                  transition={SNAPPY_SPRING}
+                  onClick={() => {
+                    setSearch('');
+                    handlePageChange(0);
+                  }}
+                  className="absolute right-2.5 w-6 h-6 rounded-full bg-ink/10 dark:bg-white/10 text-ink dark:text-white flex items-center justify-center"
+                  aria-label="Bersihkan pencarian"
+                >
+                  <X size={13} />
+                </motion.button>
+              )}
+            </AnimatePresence>
           </div>
 
-          <div className="type-switcher km-cat-pills">
-            <button className={filter === 'all' ? 'selected' : ''} onClick={() => { setFilter('all'); setScopeFilter('all'); handlePageChange(0); }}>Semua</button>
-            <button className={filter === 'kanji' ? 'selected' : ''} onClick={() => { setFilter('kanji'); setScopeFilter('all'); handlePageChange(0); }}>Kanji</button>
-            <button className={filter === 'kotoba' ? 'selected' : ''} onClick={() => { setFilter('kotoba'); setScopeFilter('all'); handlePageChange(0); }}>Kotoba</button>
-            <button className={filter === 'starred' ? 'selected' : ''} onClick={() => { setFilter('starred'); setScopeFilter('all'); handlePageChange(0); }}>★ Sulit</button>
+          {/* Category Pills */}
+          <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar py-0.5 shrink-0">
+            <SlidingPillSwitcher
+              layoutId="kamus-cat-pill"
+              value={filter}
+              onChange={(next) => {
+                setFilter(next);
+                setScopeFilter('all');
+                handlePageChange(0);
+              }}
+              options={[
+                { value: 'all', label: 'Semua' },
+                { value: 'kanji', label: 'Kanji' },
+                { value: 'kotoba', label: 'Kotoba' },
+                { value: 'starred', label: '★ Sulit' },
+              ]}
+            />
           </div>
         </div>
 
-        {/* Row 3 on Mobile: Full-Width Search Input */}
-        <div className="km-mobile-row2">
-          <div className="km-search-box km-mobile-search">
-            <Search size={14} />
-            <input
-              value={search}
-              onChange={(e) => { setSearch(e.target.value); handlePageChange(0); }}
-              placeholder="Cari kata atau arti..."
-            />
-            {search && (
-              <button className="km-clear-btn" onClick={() => { setSearch(''); handlePageChange(0); }} aria-label="Bersihkan pencarian">
-                <X size={12} />
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Mobile Popover Filter Panel (Only shown when SlidersHorizontal is clicked on mobile) */}
-        {mobileFilterOpen && (
-          <div className="km-mobile-filter-pop">
-            {filter === 'kanji' && (
-              <select value={scopeFilter} onChange={(e) => { setScopeFilter(e.target.value); handlePageChange(0); }}>
-                <option value="all">Semua Segmen</option>
-                {Array.from({ length: kanjiSegments }, (_, i) => (
-                  <option key={i} value={`seg-${i}`}>Segmen #{i + 1}</option>
-                ))}
-              </select>
-            )}
-            {filter === 'kotoba' && (
-              <select value={scopeFilter} onChange={(e) => { setScopeFilter(e.target.value); handlePageChange(0); }}>
-                <option value="all">Semua Bab</option>
-                {Array.from({ length: 18 }, (_, i) => (
-                  <option key={i + 1} value={`bab-${i + 1}`}>Bab {i + 1}</option>
-                ))}
-              </select>
-            )}
-            <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value as StatusFilter); handlePageChange(0); }}>
-              <option value="all">Semua Status</option>
-              <option value="memorized">Sudah Hafal</option>
-              <option value="unmemorized">Belum Hafal</option>
-            </select>
-            <select value={sortMode} onChange={(e) => { setSortMode(e.target.value as SortMode); handlePageChange(0); }}>
-              <option value="default">Urut: Default</option>
-              <option value="romaji">Urut: A–Z Romaji</option>
-              <option value="unmemorized">Urut: Belum Hafal</option>
-              <option value="starred">Urut: Kata Sulit</option>
-            </select>
-          </div>
-        )}
-
-        {/* Desktop Sub-Row */}
-        <div className="km-sub-row km-desktop-subrow">
-          <div className="km-selects">
-            {filter === 'kanji' && (
-              <select value={scopeFilter} onChange={(e) => { setScopeFilter(e.target.value); handlePageChange(0); }}>
-                <option value="all">Semua Segmen</option>
-                {Array.from({ length: kanjiSegments }, (_, i) => (
-                  <option key={i} value={`seg-${i}`}>Segmen #{i + 1}</option>
-                ))}
-              </select>
-            )}
-            {filter === 'kotoba' && (
-              <select value={scopeFilter} onChange={(e) => { setScopeFilter(e.target.value); handlePageChange(0); }}>
-                <option value="all">Semua Bab</option>
-                {Array.from({ length: 18 }, (_, i) => (
-                  <option key={i + 1} value={`bab-${i + 1}`}>Bab {i + 1}</option>
-                ))}
-              </select>
-            )}
-            <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value as StatusFilter); handlePageChange(0); }}>
-              <option value="all">Semua Status</option>
-              <option value="memorized">Sudah Hafal</option>
-              <option value="unmemorized">Belum Hafal</option>
-            </select>
-            <select value={sortMode} onChange={(e) => { setSortMode(e.target.value as SortMode); handlePageChange(0); }}>
-              <option value="default">Urut: Default</option>
-              <option value="romaji">Urut: A–Z Romaji</option>
-              <option value="unmemorized">Urut: Belum Hafal</option>
-              <option value="starred">Urut: Kata Sulit</option>
-            </select>
-          </div>
-
-          <div className="km-actions-right">
-            <button
-              className={`km-toggle-btn ${blurMeaning ? 'active' : ''}`}
-              onClick={() => setBlurMeaning((b) => !b)}
-              title="Sembunyikan Arti (Latihan)"
+        {/* Train Filtered CTA Pill */}
+        <AnimatePresence>
+          {hasActiveFilter && filtered.length > 0 && (
+            <motion.button
+              type="button"
+              initial={{ opacity: 0, y: -6, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.96 }}
+              transition={PLAYFUL_SPRING}
+              whileTap={{ scale: 0.97 }}
+              onClick={() =>
+                onTrainFiltered(
+                  filtered,
+                  `Latihan Kamus (${filtered.length})`,
+                  filter === 'kotoba' ? 'KOTOBA' : filter === 'kanji' ? 'KANJI' : 'MIX'
+                )
+              }
+              className="w-full h-10 px-4 rounded-2xl bg-limepop text-ink text-xs font-bold flex items-center justify-between gap-2"
             >
-              {blurMeaning ? <EyeOff size={13} /> : <Eye size={13} />}
-              <span>Sembunyikan Arti</span>
-            </button>
+              <span className="inline-flex items-center gap-1.5">
+                <BookOpen size={14} /> Latih {filtered.length} kata hasil filter ini
+              </span>
+              <ArrowRight size={14} />
+            </motion.button>
+          )}
+        </AnimatePresence>
 
-            <div className="km-view-switch">
-              <button className={viewMode === 'table' ? 'active' : ''} onClick={() => setViewMode('table')} aria-label="Tampilan Tabel">
-                <List size={14} />
-              </button>
-              <button className={viewMode === 'grid' ? 'active' : ''} onClick={() => setViewMode('grid')} aria-label="Tampilan Grid">
-                <LayoutGrid size={14} />
-              </button>
-            </div>
-
-            <div className="km-inline-pager">
-              <form
-                className="km-jump-form"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const num = Number(jumpInput);
-                  if (!Number.isNaN(num) && num >= 1) handlePageChange(num - 1);
-                }}
-              >
-                <input
-                  type="number"
-                  min={1}
-                  max={totalPages}
-                  value={jumpInput}
-                  onChange={(e) => setJumpInput(e.target.value)}
-                  aria-label="Nomor halaman"
-                />
-                <span>/ {totalPages}</span>
-              </form>
-              <button disabled={safePage === 0} onClick={() => handlePageChange(safePage - 1)} aria-label="Halaman sebelumnya">
-                <ArrowLeft size={13} />
-              </button>
-              <button disabled={safePage + 1 >= totalPages} onClick={() => handlePageChange(safePage + 1)} aria-label="Halaman berikutnya">
-                <ArrowRight size={13} />
-              </button>
-            </div>
-          </div>
-        </div>
+        {/* Collapsible Filter & Sort Panel (GPU-only transform + opacity) */}
+        <AnimatePresence>
+          {filterOpen && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={SNAPPY_SPRING}
+            >
+              <div className="p-3 rounded-tile bg-tile grid grid-cols-2 md:grid-cols-3 gap-3">
+                {filter === 'kanji' && (
+                  <select
+                    value={scopeFilter}
+                    onChange={(e) => {
+                      setScopeFilter(e.target.value);
+                      handlePageChange(0);
+                    }}
+                    className="col-span-2 h-10 px-3 rounded-xl bg-white dark:bg-[#252A36] text-ink dark:text-white text-xs font-bold outline-none border border-black/[0.06] dark:border-white/[0.08]"
+                  >
+                    <option value="all">Semua Segmen</option>
+                    {Array.from({ length: kanjiSegments }, (_, i) => (
+                      <option key={i} value={`seg-${i}`}>
+                        Segmen #{i + 1}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {filter === 'kotoba' && (
+                  <select
+                    value={scopeFilter}
+                    onChange={(e) => {
+                      setScopeFilter(e.target.value);
+                      handlePageChange(0);
+                    }}
+                    className="col-span-2 h-10 px-3 rounded-xl bg-white dark:bg-[#252A36] text-ink dark:text-white text-xs font-bold outline-none border border-black/[0.06] dark:border-white/[0.08]"
+                  >
+                    <option value="all">Semua Bab</option>
+                    {Array.from({ length: 18 }, (_, i) => (
+                      <option key={i + 1} value={`bab-${i + 1}`}>
+                        Bab {i + 1}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <select
+                  value={statusFilter}
+                  onChange={(e) => {
+                    setStatusFilter(e.target.value as StatusFilter);
+                    handlePageChange(0);
+                  }}
+                  className="h-10 px-3 rounded-xl bg-white dark:bg-[#252A36] text-ink dark:text-white text-xs font-bold outline-none border border-black/[0.06] dark:border-white/[0.08]"
+                >
+                  <option value="all">Semua Status</option>
+                  <option value="memorized">Sudah Hafal</option>
+                  <option value="unmemorized">Belum Hafal</option>
+                </select>
+                <select
+                  value={sortMode}
+                  onChange={(e) => {
+                    setSortMode(e.target.value as SortMode);
+                    handlePageChange(0);
+                  }}
+                  className="h-10 px-3 rounded-xl bg-white dark:bg-[#252A36] text-ink dark:text-white text-xs font-bold outline-none border border-black/[0.06] dark:border-white/[0.08]"
+                >
+                  <option value="default">Urut: Default</option>
+                  <option value="romaji">Urut: A–Z Romaji</option>
+                  <option value="unmemorized">Urut: Belum Hafal</option>
+                  <option value="starred">Urut: Kata Sulit</option>
+                </select>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       {/* Vocabulary List / Grid */}
-      {viewMode === 'table' ? (
-        <section className="km-glass-table-wrap">
-          {/* Desktop Table */}
-          <table className="km-compact-table km-desktop-table">
-            <thead>
-              <tr>
-                <th>Kata &amp; Bacaan</th>
-                <th>Arti Indonesia</th>
-                <th className="km-hide-sm">Asal</th>
-                <th>Status</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((item) => {
-                const isMem = progress.memorized.includes(item.id);
-                const isStarred = progress.starred.includes(item.id);
-                const isKotobaSame = item.type === 'kotoba' && item.kanji === item.hiragana;
-                return (
-                  <tr key={item.id} className="km-row" onClick={() => setSelectedItem(item)}>
-                    <td>
-                      <div className="km-word-cell">
-                        <button
-                          className="km-tts-btn"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            speakJapanese(item.type === 'kotoba' ? item.hiragana : item.kanji);
-                          }}
-                          aria-label="Putar suara"
-                        >
-                          <Volume2 size={12} />
-                        </button>
-                        <div className="km-word-stack">
-                          <strong className="jp-text"><HighlightText text={item.kanji} query={search} /></strong>
-                          <span className="km-sub-reading">
-                            {!isKotobaSame && <><HighlightText text={item.hiragana} query={search} /> · </>}
-                            <em><HighlightText text={item.romaji} query={search} /></em>
-                          </span>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="km-meaning-cell">
-                      <span className={blurMeaning ? 'km-blurred' : ''}>
-                        <HighlightText text={item.meaning} query={search} />
-                      </span>
-                    </td>
-                    <td className="km-hide-sm">
-                      <span className="km-origin-chip">{getOriginLabel(item)}</span>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className={`km-status-btn ${isMem ? 'mastered' : 'new'}`}
-                        onClick={(e) => { e.stopPropagation(); onToggleMemorized(item.id); }}
-                        title="Klik untuk ubah status hafal"
-                      >
-                        {isMem && <Check size={12} />}
-                        {isMem ? 'Hafal' : 'Belum'}
-                      </button>
-                    </td>
-                    <td className="km-star-col">
-                      <button
-                        className={`star-button ${isStarred ? 'starred' : ''}`}
-                        onClick={(e) => { e.stopPropagation(); onStar(item.id); }}
-                        aria-label="Tandai kata sulit"
-                      >
-                        <Star size={14} fill={isStarred ? 'currentColor' : 'none'} />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-              {visible.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="km-empty-cell">Tidak ada kata yang cocok dengan filter ini.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-
-          {/* Mobile Compact List Rows (6-8 items visible per screen) */}
-          <div className="km-mobile-list">
-            {visible.map((item) => {
-              const isMem = progress.memorized.includes(item.id);
-              const isStarred = progress.starred.includes(item.id);
-              const showHira = item.kanji !== item.hiragana;
-              return (
-                <div key={item.id} className="km-m-item" onClick={() => setSelectedItem(item)}>
-                  <div className="km-m-left">
-                    <div className="km-m-wordline">
-                      <strong className="jp-text"><HighlightText text={item.kanji} query={search} /></strong>
-                      {showHira && (
-                        <span className="jp-text km-m-hira"><HighlightText text={item.hiragana} query={search} /></span>
-                      )}
-                    </div>
-                    <p className={`km-m-meaning ${blurMeaning ? 'km-blurred' : ''}`}>
-                      <HighlightText text={item.meaning} query={search} />
-                    </p>
-                  </div>
-                  <div className="km-m-actions">
-                    <button
-                      type="button"
-                      className="km-m-icon"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        speakJapanese(item.type === 'kotoba' ? item.hiragana : item.kanji);
-                      }}
-                      aria-label="Putar suara"
-                    >
-                      <Volume2 size={13} />
-                    </button>
-                    <button
-                      type="button"
-                      className={`km-m-icon check ${isMem ? 'active' : ''}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onToggleMemorized(item.id);
-                      }}
-                      aria-label="Tandai hafal"
-                    >
-                      <Check size={13} />
-                    </button>
-                    <button
-                      type="button"
-                      className={`km-m-icon star ${isStarred ? 'active' : ''}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onStar(item.id);
-                      }}
-                      aria-label="Tandai kata sulit"
-                    >
-                      <Star size={13} fill={isStarred ? 'currentColor' : 'none'} />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-            {visible.length === 0 && (
-              <div className="km-empty-cell">Tidak ada kata yang cocok dengan filter ini.</div>
-            )}
-          </div>
-        </section>
-      ) : (
-        <div className="km-card-grid">
+      {visible.length === 0 ? (
+        <div className="py-12 px-4 rounded-[26px] bg-[#F6F7FA] dark:bg-[#1B1E27] text-center">
+          <p className="text-xs font-bold text-ink/55 dark:text-slate-400">
+            Tidak ada kata yang cocok dengan filter ini.
+          </p>
+        </div>
+      ) : viewMode === 'table' ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 md:gap-4">
           {visible.map((item) => {
             const isMem = progress.memorized.includes(item.id);
             const isStarred = progress.starred.includes(item.id);
             const showHira = item.kanji !== item.hiragana;
             return (
-              <div key={item.id} className="km-grid-card" onClick={() => setSelectedItem(item)}>
-                <div className="km-grid-top">
-                  <strong className="jp-text km-grid-kanji"><HighlightText text={item.kanji} query={search} /></strong>
-                  <div className="km-grid-icons">
+              <motion.div
+                key={item.id}
+                whileTap={{ scale: 0.985 }}
+                onClick={() => setSelectedItem(item)}
+                className="flex items-center justify-between gap-3 p-3.5 rounded-[20px] bg-[#F6F7FA] dark:bg-[#1B1E27] hover:bg-[#EFEFF4] dark:hover:bg-[#222632] transition-colors cursor-pointer"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline gap-2 flex-wrap">
+                    <strong className="jp-text text-base font-bold text-ink dark:text-white">
+                      <HighlightText text={item.kanji} query={search} />
+                    </strong>
+                    {showHira && (
+                      <span className="jp-text text-xs font-semibold text-ink/55 dark:text-slate-400">
+                        <HighlightText text={item.hiragana} query={search} />
+                      </span>
+                    )}
+                    <span className="text-[11px] font-medium text-ink/40 dark:text-slate-500">
+                      <HighlightText text={item.romaji} query={search} />
+                    </span>
+                  </div>
+                  <p
+                    className={`text-xs font-semibold text-ink/75 dark:text-slate-300 mt-0.5 truncate transition-[filter,opacity] duration-200 ${
+                      blurMeaning ? 'blur-[5px] select-none opacity-60' : ''
+                    }`}
+                  >
+                    <HighlightText text={item.meaning} query={search} />
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.85 }}
+                    className="w-8 h-8 rounded-xl bg-white dark:bg-[#262B38] text-ink/70 dark:text-slate-300 flex items-center justify-center"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      speakJapanese(item.type === 'kotoba' ? item.hiragana : item.kanji);
+                    }}
+                    aria-label="Putar suara"
+                  >
+                    <Volume2 size={14} />
+                  </motion.button>
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.85 }}
+                    className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors ${
+                      isMem
+                        ? 'bg-limepop text-ink'
+                        : 'bg-white dark:bg-[#262B38] text-ink/35 dark:text-slate-500'
+                    }`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleMemorized(item.id);
+                    }}
+                    aria-label="Tandai hafal"
+                  >
+                    <Check size={14} strokeWidth={2.8} />
+                  </motion.button>
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.85 }}
+                    className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors ${
+                      isStarred
+                        ? 'bg-amber-400/25 text-amber-500'
+                        : 'bg-white dark:bg-[#262B38] text-ink/35 dark:text-slate-500'
+                    }`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onStar(item.id);
+                    }}
+                    aria-label="Tandai kata sulit"
+                  >
+                    <Star size={14} fill={isStarred ? 'currentColor' : 'none'} />
+                  </motion.button>
+                </div>
+              </motion.div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8 gap-3 md:gap-4">
+          {visible.map((item) => {
+            const isMem = progress.memorized.includes(item.id);
+            const isStarred = progress.starred.includes(item.id);
+            const showHira = item.kanji !== item.hiragana;
+            return (
+              <motion.div
+                key={item.id}
+                whileTap={{ scale: 0.96 }}
+                onClick={() => setSelectedItem(item)}
+                className="p-3.5 rounded-[22px] bg-[#F6F7FA] dark:bg-[#1B1E27] flex flex-col justify-between gap-2.5 cursor-pointer"
+              >
+                <div className="flex items-start justify-between gap-1.5">
+                  <strong className="jp-text text-xl font-bold text-ink dark:text-white leading-tight break-all">
+                    <HighlightText text={item.kanji} query={search} />
+                  </strong>
+                  <div className="flex items-center gap-1 shrink-0">
                     <button
-                      className="km-tts-btn"
+                      type="button"
+                      className="w-7 h-7 rounded-lg bg-white dark:bg-[#262B38] text-ink/70 dark:text-slate-300 flex items-center justify-center"
                       onClick={(e) => {
                         e.stopPropagation();
                         speakJapanese(item.type === 'kotoba' ? item.hiragana : item.kanji);
@@ -566,125 +536,219 @@ export function KamusView({
                     </button>
                     <button
                       type="button"
-                      className={`km-m-icon check km-show-mobile-inline ${isMem ? 'active' : ''}`}
-                      onClick={(e) => { e.stopPropagation(); onToggleMemorized(item.id); }}
-                      aria-label="Tandai hafal"
-                    >
-                      <Check size={12} />
-                    </button>
-                    <button
-                      className={`star-button ${isStarred ? 'starred' : ''}`}
-                      onClick={(e) => { e.stopPropagation(); onStar(item.id); }}
+                      className={`w-7 h-7 rounded-lg flex items-center justify-center ${
+                        isStarred
+                          ? 'bg-amber-400/25 text-amber-500'
+                          : 'bg-white dark:bg-[#262B38] text-ink/35 dark:text-slate-500'
+                      }`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onStar(item.id);
+                      }}
                       aria-label="Tandai kata sulit"
                     >
-                      <Star size={13} fill={isStarred ? 'currentColor' : 'none'} />
+                      <Star size={12} fill={isStarred ? 'currentColor' : 'none'} />
                     </button>
                   </div>
                 </div>
-                <span className="km-grid-reading">
-                  {showHira ? <HighlightText text={item.hiragana} query={search} /> : <span className="km-hide-mobile"><HighlightText text={item.hiragana} query={search} /></span>}
-                  <span className="km-hide-mobile"> · <HighlightText text={item.romaji} query={search} /></span>
-                </span>
-                <p className={`km-grid-meaning ${blurMeaning ? 'km-blurred' : ''}`}>
-                  <HighlightText text={item.meaning} query={search} />
-                </p>
+
+                <div>
+                  {showHira && (
+                    <span className="jp-text block text-[11px] font-semibold text-ink/55 dark:text-slate-400">
+                      <HighlightText text={item.hiragana} query={search} />
+                    </span>
+                  )}
+                  <p
+                    className={`text-xs font-bold text-ink/80 dark:text-slate-200 mt-0.5 line-clamp-2 transition-[filter,opacity] duration-200 ${
+                      blurMeaning ? 'blur-[5px] select-none opacity-60' : ''
+                    }`}
+                  >
+                    <HighlightText text={item.meaning} query={search} />
+                  </p>
+                </div>
+
                 <button
                   type="button"
-                  className={`km-status-btn km-hide-mobile ${isMem ? 'mastered' : 'new'}`}
-                  onClick={(e) => { e.stopPropagation(); onToggleMemorized(item.id); }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleMemorized(item.id);
+                  }}
+                  className={`h-7 px-2.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1 self-start transition-colors ${
+                    isMem
+                      ? 'bg-limepop text-ink'
+                      : 'bg-white dark:bg-[#262B38] text-ink/55 dark:text-slate-400'
+                  }`}
                 >
-                  {isMem && <Check size={12} />}
+                  {isMem && <Check size={11} strokeWidth={3} />}
                   {isMem ? 'Hafal' : 'Belum'}
                 </button>
-              </div>
+              </motion.div>
             );
           })}
         </div>
       )}
 
       {/* Bottom Pagination Bar */}
-      <div className="km-bottom-pager">
-        <button disabled={safePage === 0} onClick={() => handlePageChange(safePage - 1)} aria-label="Halaman sebelumnya">
-          <ArrowLeft size={14} />
-        </button>
-        <span>Halaman <strong>{safePage + 1}</strong> / {totalPages}</span>
-        <button disabled={safePage + 1 >= totalPages} onClick={() => handlePageChange(safePage + 1)} aria-label="Halaman berikutnya">
-          <ArrowRight size={14} />
-        </button>
+      <div className="pt-2 flex items-center justify-between gap-2">
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.9 }}
+          disabled={safePage === 0}
+          onClick={() => handlePageChange(safePage - 1)}
+          className="w-10 h-10 rounded-2xl bg-[#F2F3F6] dark:bg-[#1D212B] text-ink dark:text-white flex items-center justify-center disabled:opacity-35"
+          aria-label="Halaman sebelumnya"
+        >
+          <ArrowLeft size={16} />
+        </motion.button>
+
+        <form
+          className="flex items-center gap-1.5 text-xs font-bold text-ink/60 dark:text-slate-400 tabular-nums"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const num = Number(jumpInput);
+            if (!Number.isNaN(num) && num >= 1) handlePageChange(num - 1);
+          }}
+        >
+          <span>Hal</span>
+          <input
+            type="number"
+            min={1}
+            max={totalPages}
+            value={jumpInput}
+            onChange={(e) => setJumpInput(e.target.value)}
+            aria-label="Nomor halaman"
+            className="w-12 h-8 rounded-xl bg-[#F2F3F6] dark:bg-[#1D212B] text-center text-ink dark:text-white font-bold outline-none focus:ring-2 focus:ring-ink dark:focus:ring-limepop"
+          />
+          <span>/ {totalPages}</span>
+        </form>
+
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.9 }}
+          disabled={safePage + 1 >= totalPages}
+          onClick={() => handlePageChange(safePage + 1)}
+          className="w-10 h-10 rounded-2xl bg-[#F2F3F6] dark:bg-[#1D212B] text-ink dark:text-white flex items-center justify-center disabled:opacity-35"
+          aria-label="Halaman berikutnya"
+        >
+          <ArrowRight size={16} />
+        </motion.button>
       </div>
 
-      {selectedItem && (
-        <div className="km-drawer-backdrop" onClick={() => setSelectedItem(null)}>
-          <div className="km-drawer" onClick={(e) => e.stopPropagation()}>
-            <div className="km-drawer-top">
-              <span className="km-origin-chip">{getOriginLabel(selectedItem)}</span>
-              <button className="close-button" onClick={() => setSelectedItem(null)} aria-label="Tutup detail">
-                <X size={18} />
-              </button>
+      {/* Item Detail Bottom Sheet */}
+      <AnimatePresence>
+        {selectedItem && (
+          <BottomSheet key="kamus-detail-sheet" onClose={() => setSelectedItem(null)}>
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <span className="px-3 py-1 rounded-full bg-periwinkle text-ink text-xs font-extrabold">
+                {getOriginLabel(selectedItem)}
+              </span>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.9 }}
+                className="w-9 h-9 rounded-full bg-[#F2F3F6] dark:bg-[#262B38] text-ink dark:text-white flex items-center justify-center"
+                onClick={() => setSelectedItem(null)}
+                aria-label="Tutup detail"
+              >
+                <X size={16} />
+              </motion.button>
             </div>
 
-            <div className="km-drawer-hero">
-              <ruby className="jp-text km-drawer-ruby">
+            {/* Playful Hero Word Block */}
+            <div className="rounded-[26px] bg-cream/70 dark:bg-[#232836] p-6 text-center mb-4">
+              <ruby className="jp-text text-5xl font-bold text-ink dark:text-white leading-tight">
                 {selectedItem.kanji}
-                <rt>{selectedItem.hiragana}</rt>
+                <rt className="text-sm font-semibold text-ink/65 dark:text-limepop mb-1">
+                  {selectedItem.hiragana}
+                </rt>
               </ruby>
-              <p className="km-drawer-romaji">{selectedItem.romaji}</p>
-              <h3 className="km-drawer-meaning">{selectedItem.meaning}</h3>
+              <p className="text-xs font-bold text-ink/55 dark:text-slate-400 mt-2">{selectedItem.romaji}</p>
+              <h3 className="font-display text-xl font-bold text-ink dark:text-white mt-1.5">
+                {selectedItem.meaning}
+              </h3>
             </div>
 
-            <div className="km-drawer-actions">
-              <button
-                className="km-action-btn"
-                onClick={() => speakJapanese(selectedItem.type === 'kotoba' ? selectedItem.hiragana : selectedItem.kanji)}
+            {/* Quick Actions */}
+            <div className="grid grid-cols-3 gap-2 mb-2.5">
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.94 }}
+                className="h-11 rounded-2xl bg-[#F2F3F6] dark:bg-[#232733] text-ink dark:text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                onClick={() =>
+                  speakJapanese(selectedItem.type === 'kotoba' ? selectedItem.hiragana : selectedItem.kanji)
+                }
               >
                 <Volume2 size={15} /> Suara
-              </button>
-              <button className="km-action-btn" onClick={() => copyWord(selectedItem)}>
-                {copiedId === selectedItem.id ? <Check size={15} /> : <Copy size={15} />}
+              </motion.button>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.94 }}
+                className={`h-11 rounded-2xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                  copiedId === selectedItem.id
+                    ? 'bg-limepop text-ink'
+                    : 'bg-[#F2F3F6] dark:bg-[#232733] text-ink dark:text-white'
+                }`}
+                onClick={() => copyWord(selectedItem)}
+              >
+                {copiedId === selectedItem.id ? <Check size={15} strokeWidth={2.8} /> : <Copy size={15} />}
                 {copiedId === selectedItem.id ? 'Tersalin' : 'Salin'}
-              </button>
-              <a
-                className="km-action-btn"
+              </motion.button>
+              <motion.a
+                whileTap={{ scale: 0.94 }}
+                className="h-11 rounded-2xl bg-[#F2F3F6] dark:bg-[#232733] text-ink dark:text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
                 href={`https://jisho.org/search/${encodeURIComponent(selectedItem.kanji)}`}
                 target="_blank"
                 rel="noreferrer"
               >
                 <ExternalLink size={15} /> Jisho
-              </a>
+              </motion.a>
             </div>
 
-            <div className="km-drawer-toggles">
-              <button
+            {/* Status Toggles */}
+            <div className="grid grid-cols-2 gap-2 mb-4">
+              <motion.button
                 type="button"
-                className={`km-action-btn ${progress.memorized.includes(selectedItem.id) ? 'active' : ''}`}
+                whileTap={{ scale: 0.95 }}
+                className={`h-11 rounded-2xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                  progress.memorized.includes(selectedItem.id)
+                    ? 'bg-limepop text-ink'
+                    : 'bg-[#F2F3F6] dark:bg-[#232733] text-ink dark:text-slate-200'
+                }`}
                 onClick={() => onToggleMemorized(selectedItem.id)}
               >
-                <Check size={15} />
+                <Check size={15} strokeWidth={2.6} />
                 {progress.memorized.includes(selectedItem.id) ? 'Sudah Hafal' : 'Tandai Hafal'}
-              </button>
-              <button
+              </motion.button>
+              <motion.button
                 type="button"
-                className={`km-action-btn ${progress.starred.includes(selectedItem.id) ? 'starred' : ''}`}
+                whileTap={{ scale: 0.95 }}
+                className={`h-11 rounded-2xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                  progress.starred.includes(selectedItem.id)
+                    ? 'bg-orchid text-ink'
+                    : 'bg-[#F2F3F6] dark:bg-[#232733] text-ink dark:text-slate-200'
+                }`}
                 onClick={() => onStar(selectedItem.id)}
               >
                 <Star size={15} fill={progress.starred.includes(selectedItem.id) ? 'currentColor' : 'none'} />
                 {progress.starred.includes(selectedItem.id) ? 'Kata Sulit' : 'Tandai Sulit'}
-              </button>
+              </motion.button>
             </div>
 
-            <button
-              className="hm-btn-primary km-train-single"
+            {/* Train Single CTA */}
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.97 }}
+              className="w-full py-3.5 px-5 rounded-full bg-ink dark:bg-limepop text-white dark:text-ink font-display font-bold text-sm inline-flex items-center justify-center gap-2"
               onClick={() => {
                 const target = selectedItem;
                 setSelectedItem(null);
                 onTrainFiltered([target], target.kanji, target.type === 'kotoba' ? 'KOTOBA' : 'KANJI');
               }}
             >
-              <BookOpen size={15} /> Latih Kata Ini di Flashcard
-            </button>
-          </div>
-        </div>
-      )}
+              <BookOpen size={16} /> Latih Kata Ini di Flashcard
+            </motion.button>
+          </BottomSheet>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
